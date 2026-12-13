@@ -1,0 +1,643 @@
+openapi: 3.1.0
+info:
+  title: Hogwash API
+  version: 0.1.0
+  summary: Deterministic Boulder Dash re-creation — cave catalog and replay-verified leaderboards.
+  description: |
+    Hogwash is a modern 3D browser re-creation of the classic 1984 *Boulder Dash*
+    (single player). This API serves the cave catalog and a **verified**
+    leaderboard.
+
+    ## Determinism is the contract
+
+    The simulation lives in `hogwash-core`, a pure deterministic Rust engine
+    compiled twice: to WebAssembly for the browser (`hogwash-wasm`) and natively
+    into this server (`hogwash-api`). A submitted run is a *replay* — an ordered
+    list of per-tick inputs — not a score. `POST /api/v1/scores` re-runs the
+    replay through the same engine and only persists the score if the replayed
+    run reproduces the submitted result. That is why replays, not scores, are
+    the unit of submission.
+
+    ## Naming
+
+    Wire formats use `camelCase` (JSON / TypeScript convention). The Rust core
+    domain uses `snake_case`; the API layer maps between the two, so the
+    generated TypeScript client and this document agree.
+  license:
+    name: MIT OR Apache-2.0
+  contact:
+    name: Hogwash maintainers
+
+servers:
+  - url: http://localhost:3000
+    description: Local development (hogwash-api)
+
+security:
+  - {}
+
+tags:
+  - name: caves
+    description: Cave catalog and full cave definitions.
+  - name: scores
+    description: Replay submission and verified leaderboards.
+
+paths:
+  /api/v1/caves:
+    get:
+      tags: [caves]
+      operationId: listCaves
+      summary: List available cave packs and caves.
+      description: Returns every cave pack and the caves it contains, with the
+        metadata the catalog grid needs (difficulty, par time, diamond quota).
+      parameters:
+        - name: pack
+          in: query
+          required: false
+          description: Only return caves from this pack id.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The cave packs and caves.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaveListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/caves/{caveId}:
+    get:
+      tags: [caves]
+      operationId: getCave
+      summary: Fetch a full cave definition.
+      description: |
+        Returns the complete cave: its source payload (BDCFF text or raw C64
+        cave bytes), the physics parameters the engine needs, and palette hints
+        for the renderer. The client decodes the payload with the WASM build of
+        `hogwash-core`; the server decodes the same payload to verify replays.
+      parameters:
+        - $ref: "#/components/parameters/CaveId"
+      responses:
+        "200":
+          description: The full cave definition.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cave"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/scores:
+    post:
+      tags: [scores]
+      operationId: submitScore
+      summary: Submit a completed run for verification.
+      description: |
+        Submits a **replay** (ordered per-tick inputs), not a score. The server
+        re-runs the replay through `hogwash-core` and verifies the resulting
+        score and completion status before persisting it to the leaderboard.
+
+        A well-formed replay that fails verification (score mismatch, run did
+        not complete, inputs out of range) is rejected with `422`; it is never
+        persisted. Only verified runs reach the leaderboard.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScoreSubmission"
+      responses:
+        "201":
+          description: Replay verified and persisted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoreReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: |
+            The replay was well-formed but failed verification. `error.code`
+            is `replay_invalid`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/scores/{caveId}:
+    get:
+      tags: [scores]
+      operationId: getLeaderboard
+      summary: Retrieve the top verified leaderboard entries for a cave.
+      parameters:
+        - $ref: "#/components/parameters/CaveId"
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of entries to return (1-100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        "200":
+          description: The verified leaderboard for the cave.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaderboardResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  parameters:
+    CaveId:
+      name: caveId
+      in: path
+      required: true
+      description: Stable cave slug, e.g. `c64-cave-a`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+
+  responses:
+    BadRequest:
+      description: The request was malformed or a parameter was invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    NotFound:
+      description: The referenced cave does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+  schemas:
+    # ------------------------------------------------------------------ caves
+    Difficulty:
+      type: string
+      description: Classification of a cave's difficulty.
+      enum: [easy, normal, hard, expert]
+
+    CaveSourceFormat:
+      type: string
+      description: |
+        How the cave was authored. `bdcff` is the Boulder Dash Common File
+        Format (text). `c64` is the original C64 procedural cave byte
+        definition decoded by the built-in generator.
+      enum: [bdcff, c64]
+
+    CavePack:
+      type: object
+      required: [packId, name, caveCount]
+      properties:
+        packId:
+          type: string
+          description: Stable pack slug.
+          example: classic-c64
+        name:
+          type: string
+          description: Human-readable pack name.
+          example: Classic C64 Caves
+        description:
+          type: [string, "null"]
+          description: Optional pack blurb.
+        caveCount:
+          type: integer
+          minimum: 0
+          description: Number of caves in the pack.
+          example: 20
+
+    CaveSummary:
+      type: object
+      description: The catalog projection of a cave (the list endpoint).
+      required:
+        - caveId
+        - name
+        - packId
+        - packName
+        - difficulty
+        - source
+        - width
+        - height
+        - diamondsRequired
+        - parTimeTicks
+      properties:
+        caveId:
+          type: string
+          example: c64-cave-a
+        name:
+          type: string
+          example: Cave A
+        packId:
+          type: string
+          example: classic-c64
+        packName:
+          type: string
+          example: Classic C64 Caves
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        source:
+          $ref: "#/components/schemas/CaveSourceFormat"
+        width:
+          type: integer
+          minimum: 1
+          description: Grid width in columns (classic is 40).
+          example: 40
+        height:
+          type: integer
+          minimum: 1
+          description: Grid height in rows (classic is 22).
+          example: 22
+        diamondsRequired:
+          type: integer
+          minimum: 0
+          description: Diamonds that open the exit.
+          example: 12
+        parTimeTicks:
+          type: integer
+          minimum: 0
+          description: Total run time in logic ticks (par time).
+          example: 1000
+
+    CaveListResponse:
+      type: object
+      required: [packs, caves]
+      properties:
+        packs:
+          type: array
+          items:
+            $ref: "#/components/schemas/CavePack"
+        caves:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaveSummary"
+
+    Chance:
+      type: object
+      description: |
+        A deterministic rational probability. The engine uses integer
+        arithmetic only (no floating point) so replays verify identically on
+        every platform.
+      required: [numerator, denominator]
+      properties:
+        numerator:
+          type: integer
+          minimum: 0
+          maximum: 65535
+          example: 7
+        denominator:
+          type: integer
+          minimum: 0
+          maximum: 65535
+          example: 8
+
+    AmoebaParams:
+      type: object
+      required: [slowGrowthProb, fastGrowthProb, fastGrowthAfterTicks, threshold]
+      properties:
+        slowGrowthProb:
+          $ref: "#/components/schemas/Chance"
+        fastGrowthProb:
+          $ref: "#/components/schemas/Chance"
+        fastGrowthAfterTicks:
+          type: integer
+          minimum: 0
+          description: Tick at which the colony switches to fast growth.
+          example: 133
+        threshold:
+          $ref: "#/components/schemas/Chance"
+
+    ScoringParams:
+      type: object
+      required: [diamondValue, extraDiamondValue, timeBonusPerTick]
+      properties:
+        diamondValue:
+          type: integer
+          minimum: 0
+          example: 10
+        extraDiamondValue:
+          type: integer
+          minimum: 0
+          description: Points per diamond collected after the quota is met.
+          example: 15
+        timeBonusPerTick:
+          type: integer
+          minimum: 0
+          description: Points awarded per remaining tick on completion.
+          example: 0
+
+    PhysicsParams:
+      type: object
+      description: Physics and rules tuning the engine runs a cave with.
+      required: [tickMs, pushSuccess, magicWallTimeTicks, amoeba, scoring]
+      properties:
+        tickMs:
+          type: integer
+          minimum: 1
+          description: Milliseconds of wall-clock time per logic tick.
+          example: 150
+        pushSuccess:
+          allOf:
+            - $ref: "#/components/schemas/Chance"
+          description: Probability a pushed boulder actually moves (classic 7/8).
+        magicWallTimeTicks:
+          type: integer
+          minimum: 0
+          description: Ticks a magic wall stays active for. 0 disables it.
+          example: 133
+        amoeba:
+          $ref: "#/components/schemas/AmoebaParams"
+        scoring:
+          $ref: "#/components/schemas/ScoringParams"
+
+    PaletteHints:
+      type: object
+      description: Renderer colour hints (`#rrggbb`). The classic game uses one
+        dirt colour per cave.
+      required:
+        - dirt
+        - gem
+        - wall
+        - player
+        - firefly
+        - butterfly
+        - amoeba
+        - exit
+        - background
+      properties:
+        dirt: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#c06020" }
+        gem: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#40e0e0" }
+        wall: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#808080" }
+        player: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#e04040" }
+        firefly: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#f0f040" }
+        butterfly: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#e060e0" }
+        amoeba: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#40c040" }
+        exit: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#f0f0f0" }
+        background: { type: string, pattern: "^#[0-9a-f]{6}$", example: "#101010" }
+
+    Cave:
+      type: object
+      description: The full cave definition the engine runs from.
+      required:
+        - caveId
+        - name
+        - packId
+        - packName
+        - difficulty
+        - width
+        - height
+        - diamondsRequired
+        - caveTimeTicks
+        - seed
+        - source
+        - physics
+        - palette
+      properties:
+        caveId:
+          type: string
+          example: c64-cave-a
+        name:
+          type: string
+          example: Cave A
+        packId:
+          type: string
+          example: classic-c64
+        packName:
+          type: string
+          example: Classic C64 Caves
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        width:
+          type: integer
+          minimum: 1
+          example: 40
+        height:
+          type: integer
+          minimum: 1
+          example: 22
+        diamondsRequired:
+          type: integer
+          minimum: 0
+          example: 12
+        caveTimeTicks:
+          type: integer
+          minimum: 0
+          example: 1000
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 65535
+          description: Deterministic seed the in-run PRNG is derived from.
+          example: 10
+        source:
+          type: object
+          required: [format, encoding, payload]
+          properties:
+            format:
+              $ref: "#/components/schemas/CaveSourceFormat"
+            encoding:
+              type: string
+              description: UTF-8 text for BDCFF caves; base64 for raw C64 cave bytes.
+              enum: [utf8, base64]
+            payload:
+              type: string
+              description: |
+                The cave source. BDCFF is inline text; C64 raw cave bytes are
+                base64. The client decodes this with the WASM build of
+                `hogwash-core`.
+        physics:
+          $ref: "#/components/schemas/PhysicsParams"
+        palette:
+          $ref: "#/components/schemas/PaletteHints"
+
+    # ------------------------------------------------------------------ scores
+    InputFlags:
+      type: object
+      description: One tick's worth of player input. Holding `action` with a
+        direction enables snapping (dig/collect without moving).
+      properties:
+        up: { type: boolean, default: false }
+        down: { type: boolean, default: false }
+        left: { type: boolean, default: false }
+        right: { type: boolean, default: false }
+        action: { type: boolean, default: false }
+      additionalProperties: false
+
+    ReplayInput:
+      type: object
+      required: [tick, input]
+      properties:
+        tick:
+          type: integer
+          minimum: 0
+          description: The 0-based logic tick this input applies to.
+          example: 0
+        input:
+          $ref: "#/components/schemas/InputFlags"
+
+    Replay:
+      type: object
+      description: |
+        A complete run recording: inputs in tick order. Ticks with no entry mean
+        "no input held". The server re-runs this through `hogwash-core` to
+        verify the submission.
+      required: [inputs]
+      properties:
+        inputs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReplayInput"
+
+    ScoreSubmission:
+      type: object
+      required: [caveId, playerName, replay]
+      properties:
+        caveId:
+          type: string
+          example: c64-cave-a
+        playerName:
+          type: string
+          minLength: 1
+          maxLength: 32
+          example: Rockford
+        replay:
+          $ref: "#/components/schemas/Replay"
+
+    ScoreReceipt:
+      type: object
+      description: Returned when a replay has been verified and persisted.
+      required:
+        - scoreId
+        - caveId
+        - verified
+        - score
+        - completed
+        - gemsCollected
+        - ticksUsed
+        - timeRemainingTicks
+        - submittedAt
+      properties:
+        scoreId:
+          type: string
+          format: uuid
+        caveId:
+          type: string
+          example: c64-cave-a
+        verified:
+          type: boolean
+          description: Always `true` on this endpoint — unverified runs are
+            rejected with 422 and never persisted.
+          example: true
+        score:
+          type: integer
+          minimum: 0
+          example: 250
+        completed:
+          type: boolean
+          description: Whether the miner reached the open exit.
+          example: true
+        gemsCollected:
+          type: integer
+          minimum: 0
+          example: 12
+        ticksUsed:
+          type: integer
+          minimum: 0
+          example: 640
+        timeRemainingTicks:
+          type: integer
+          minimum: 0
+          example: 360
+        submittedAt:
+          type: string
+          format: date-time
+
+    LeaderboardEntry:
+      type: object
+      required: [rank, playerName, score, completed, gemsCollected, submittedAt]
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+          example: 1
+        playerName:
+          type: string
+          example: Rockford
+        score:
+          type: integer
+          minimum: 0
+          example: 250
+        completed:
+          type: boolean
+          example: true
+        gemsCollected:
+          type: integer
+          minimum: 0
+          example: 12
+        submittedAt:
+          type: string
+          format: date-time
+
+    LeaderboardResponse:
+      type: object
+      required: [caveId, entries]
+      properties:
+        caveId:
+          type: string
+          example: c64-cave-a
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+
+    # ------------------------------------------------------------------ errors
+    ErrorCode:
+      type: string
+      description: Stable machine-readable error code.
+      enum:
+        - bad_request
+        - not_found
+        - replay_invalid
+        - internal
+
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: "#/components/schemas/ErrorCode"
+            message:
+              type: string
+              description: Human-readable explanation (never leaks internals).
+            details:
+              type: [object, "null"]
+              description: Optional structured context (e.g. which tick
+                diverged during replay verification).

@@ -1,0 +1,14 @@
+[package]
+name = "hogwash-core"
+description = "Pure, deterministic Boulder Dash simulation engine, BDCFF parser, and C64 cave decoder. Zero I/O, zero rendering, zero WASM coupling."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# serde is a pure data format (no I/O). It lets the same domain types be
+# serialized for the HTTP API and the WASM bridge without duplicating models.
+serde = { workspace = true }
+
+[lints]
+workspace = true

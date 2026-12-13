@@ -1,0 +1,15 @@
+[package]
+name = "hogwash-api"
+description = "Axum + SQLite (SQLx) HTTP API enforcing contracts/openapi.yaml: cave catalog, full cave definitions, and server-side replay-verified leaderboards. Implemented in Phase 3."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The server links the deterministic core natively so replay verification runs
+# the exact same physics as the browser WASM build.
+hogwash-core = { workspace = true }
+# Phase 3 adds: axum, tokio, sqlx (sqlite), and utoipa / OpenAPI validation.
+
+[lints]
+workspace = true

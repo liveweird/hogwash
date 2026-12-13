@@ -1,0 +1,44 @@
+# Hogwash — a modern 3D browser re-creation of the classic 1984 Boulder Dash.
+#
+# Cargo workspace. The deterministic simulation engine (`hogwash-core`) is pure
+# and side-effect-free; it is compiled to WebAssembly for the client
+# (`hogwash-wasm`) and linked natively into the server (`hogwash-api`) so both
+# sides run the *same* physics. See README.md for the phased execution plan.
+[workspace]
+resolver = "2"
+members = [
+    "crates/hogwash-core",
+    "crates/hogwash-wasm",
+    "crates/hogwash-api",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+# Internal
+hogwash-core = { version = "0.1.0", path = "crates/hogwash-core" }
+
+# Serialization for the shared domain types (a pure data format, not I/O).
+serde = { version = "1", features = ["derive"] }
+
+# Phase 3 (hogwash-api) and Phase 4 (hogwash-wasm) dependencies are introduced
+# when those crates are implemented; they are deliberately absent from Phase 1
+# so the workspace builds with a minimal dependency surface:
+#   axum, tokio, sqlx, utoipa        -> hogwash-api  (Phase 3)
+#   wasm-bindgen, js-sys, getrandom  -> hogwash-wasm (Phase 4)
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# A small, opinionated baseline; expanded per-crate as the code grows.
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+# The WASM bundle is size-sensitive; the native API benefits from the same
+# settings.
+opt-level = "s"
+lto = true

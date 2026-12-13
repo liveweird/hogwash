@@ -1,0 +1,154 @@
+# Hogwash
+
+A modern, 3D browser-based re-creation of the classic 1984 **Boulder Dash**
+(First Star Software, 1984 — single player), with the *exact* deterministic grid
+physics and the original cave data, rendered from a fixed side-on 3D viewpoint
+with smooth camera scrolling.
+
+The simulation is a **pure, deterministic Rust engine** (`hogwash-core`) that is
+compiled **twice from one source of truth**:
+
+- to **WebAssembly** for the browser (`hogwash-wasm` + a Three.js client), and
+- natively into the **Rust backend** (`hogwash-api`) so the server can re-run a
+  submitted replay and verify the score before it reaches the leaderboard.
+
+---
+
+## Architecture
+
+```
+                contracts/openapi.yaml        (contract-first: source of truth)
+                        │
+        ┌───────────────┴────────────────┐
+        ▼                                ▼
+  crates/hogwash-api                                  crates/hogwash-wasm
+  Axum + Tokio + SQLx/SQLite                          wasm-bindgen bridge
+  · cave catalog                                       · step / apply_input
+  · full cave definitions                              · snapshot / delta events
+  · POST /scores → replay-verify                       │
+        │                                              ▼
+        │                                     crates/hogwash-core   ◄── single
+        └────────────── native link ───────────────       source of truth
+                                             pure, deterministic, zero I/O
+                                             · grid physics (tick engine)
+                                             · BDCFF parser
+                                             · C64 procedural cave decoder
+                                             · replay runner
+```
+
+- **`hogwash-core`** is pure and side-effect-free: no WASM bindings, no
+  Three.js, no HTTP, no database. Given the same `CaveDefinition` and the same
+  ordered `InputFlags`, a `World` evolves identically on every platform — that
+  is what makes server-side replay verification possible.
+- **`hogwash-wasm`** is a thin bridge: it forwards calls across the WASM
+  boundary and exports `Snapshot` / `DeltaEvent` records for the renderer. All
+  logic stays in the core.
+- **`hogwash-api`** links the core natively and enforces
+  `contracts/openapi.yaml`. `POST /api/v1/scores` accepts a **replay** (not a
+  score), re-runs it through the core, and only persists verified results.
+- **`web/`** (Phase 4) is a vanilla-TypeScript + Three.js client: PBR materials,
+  particle bursts, glowing amoeba shaders, smooth per-tick interpolation, and a
+  Web Audio retro SFX synthesizer.
+
+### Design principles
+
+- **SOLID / DRY / SRP** — concerns are separated ruthlessly; the deterministic
+  engine never leaks into the transport or rendering layers.
+- **Contract-first** — every client-server interaction is defined in
+  `contracts/openapi.yaml` *before* handlers or API clients are written; Rust
+  server types and the TypeScript client are generated/validated from it.
+- **Testing pyramid** — fast `cargo test` unit suites in the core (~70%),
+  Axum/SQLx integration tests for the API (~20%), and headless Playwright E2E
+  smoke tests (~10%).
+- **Classic fidelity** — the physics reproduce the 1984 scan order and rules;
+  the C64 cave generator is pinned by reference vectors taken from the original
+  game's disassembly (see `crates/hogwash-core/src/c64.rs`).
+
+---
+
+## Repository layout
+
+```
+hogwash/
+├── Cargo.toml                     # Cargo workspace (members: crates/*)
+├── contracts/
+│   └── openapi.yaml               # Contract-first API — the source of truth
+├── crates/
+│   ├── hogwash-core/              # Pure deterministic engine + parsers
+│   │   └── src/
+│   │       ├── cave.rs            # CaveDefinition, CaveMeta, Palette, Difficulty
+│   │       ├── c64.rs             # C64 cave generator (pinned) + cell codes
+│   │       ├── config.rs          # PhysicsConfig, Chance, Amoeba/Scoring tuning
+│   │       ├── direction.rs       # Direction (+ C64 facing encoding)
+│   │       ├── entity.rs          # Player, Enemy, AmoebaCell
+│   │       ├── error.rs           # CoreError
+│   │       ├── event.rs           # DeltaEvent, Snapshot (rendering contract)
+│   │       ├── grid.rs            # Grid container
+│   │       ├── input.rs           # InputFlags
+│   │       ├── point.rs           # Point
+│   │       ├── replay.rs          # Replay, ReplayInput
+│   │       ├── tile.rs            # Tile
+│   │       └── world.rs           # World state container
+│   ├── hogwash-wasm/              # wasm-bindgen bridge            (Phase 4)
+│   │   └── src/lib.rs
+│   └── hogwash-api/               # Axum + SQLite backend          (Phase 3)
+│       └── src/lib.rs
+└── web/                           # Three.js client + Vitest units + Playwright E2E (Phase 4)
+```
+
+---
+
+## Phased execution
+
+| Phase | Scope | Status |
+|-------|-------|--------|
+| **1** | Workspace architecture, `contracts/openapi.yaml`, core domain structs/enums, C64 generator primitive | ✅ done |
+| **2** | Pure Rust core: tick engine, BDCFF parser, C64 command decoder, replay runner + unit tests | ⏳ next |
+| **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ⏳ |
+| **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ⏳ |
+
+Each phase is committed, tagged and released before the next begins.
+
+---
+
+## Getting started
+
+Requires a recent stable Rust toolchain. Node.js and `wasm-pack` are only needed
+from Phase 3/4.
+
+```sh
+# Run the full Rust test suite (unit tests today).
+cargo test --workspace
+
+# Run just the deterministic core's tests.
+cargo test -p hogwash-core
+
+# Format / lint (if a `justfile` runner is unavailable, use the cargo commands).
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+A [`justfile`](./justfile) wraps these (`just --list` to see all targets).
+
+---
+
+## Cave data & fidelity references
+
+- **BDCFF** — the Boulder Dash Common File Format, Tim Stridmann's text proposal
+  (v0.32). Map-coded (`.`, `W`, `P`, `X`, …) and object-coded (`Point` / `Line`
+  / `Rectangle` / `FillRect`) caves. Parsed in Phase 2.
+- **C64 procedural caves** — the original 1984 byte format: a 32-byte header, a
+  seeded random fill, and point/line/box drawing commands. The generator
+  (`crates/hogwash-core/src/c64.rs`) is a faithful reproduction of
+  `next_cave_random` (`$6CED`) from the original disassembly, including the
+  6502 `ADC` carry semantics, and is pinned by reference vectors from the
+  worked example in the disassembly documentation.
+
+## License
+
+Licensed under either of MIT or Apache-2.0 at your option, as declared in
+[`Cargo.toml`](./Cargo.toml).
+
+*Boulder Dash* is a trademark of its respective owners; this is an independent
+re-creation for educational and archival purposes and is not affiliated with or
+endorsed by the original publishers.

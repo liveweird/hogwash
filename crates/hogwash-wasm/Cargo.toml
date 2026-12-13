@@ -1,0 +1,15 @@
+[package]
+name = "hogwash-wasm"
+description = "Thin wasm-bindgen bridge exposing the hogwash-core GameSession (step tick, apply input, export snapshots / delta events) to the browser. Implemented in Phase 4."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The single source of truth: all physics, cave decoding and replay logic stay
+# in hogwash-core; this bridge only forwards calls across the WASM boundary.
+hogwash-core = { workspace = true }
+# Phase 4 adds: wasm-bindgen, js-sys, and the wasm-bindgen crate feature set.
+
+[lints]
+workspace = true

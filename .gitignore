@@ -1,0 +1,30 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# wasm-pack output
+crates/*/pkg/
+web/public/wasm/
+
+# Node / web
+node_modules/
+web/dist/
+web/.vite/
+
+# SQLite databases
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Environment / editors
+.env
+.DS_Store
