@@ -72,6 +72,32 @@ impl Direction {
             _ => None,
         }
     }
+
+    /// The direction 90° counter-clockwise from this one (a left turn).
+    ///
+    /// Up→Left, Left→Down, Down→Right, Right→Up. Used by the wall-hugging
+    /// enemy scan (`crate::engine`) to turn along a wall.
+    pub const fn turn_left(self) -> Direction {
+        match self {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+
+    /// The direction 90° clockwise from this one (a right turn).
+    ///
+    /// Up→Right, Right→Down, Down→Left, Left→Up. The inverse of
+    /// [`Direction::turn_left`].
+    pub const fn turn_right(self) -> Direction {
+        match self {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -104,5 +130,26 @@ mod tests {
         assert_eq!(Direction::Left.c64_code(), 0b01);
         assert_eq!(Direction::Up.c64_code(), 0b10);
         assert_eq!(Direction::Right.c64_code(), 0b11);
+    }
+
+    #[test]
+    fn turns_are_involutions_and_oriented() {
+        // A left turn followed by a right turn returns to the start.
+        for d in Direction::ALL {
+            assert_eq!(d.turn_left().turn_right(), d);
+            assert_eq!(d.turn_right().turn_left(), d);
+            assert_ne!(d.turn_left(), d);
+            assert_ne!(d.turn_right(), d);
+            assert_eq!(d.turn_left(), d.opposite().turn_right());
+        }
+        // Pin the compass orientation: left of Up is Left, right of Up is Right.
+        assert_eq!(Direction::Up.turn_left(), Direction::Left);
+        assert_eq!(Direction::Up.turn_right(), Direction::Right);
+        assert_eq!(Direction::Down.turn_left(), Direction::Right);
+        assert_eq!(Direction::Down.turn_right(), Direction::Left);
+        assert_eq!(Direction::Left.turn_left(), Direction::Down);
+        assert_eq!(Direction::Left.turn_right(), Direction::Up);
+        assert_eq!(Direction::Right.turn_left(), Direction::Up);
+        assert_eq!(Direction::Right.turn_right(), Direction::Down);
     }
 }

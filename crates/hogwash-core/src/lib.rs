@@ -20,15 +20,18 @@
 //!
 //! ## Phase map
 //!
-//! This crate currently contains the **domain model** (Phase 1): tiles, entities,
-//! the grid, the world state container, the cave definition, input, config,
-//! replay records, and the rendering event contract. The Phase 2 work — the tick
-//! engine, the BDCFF parser, the C64 command decoder, and the replay runner —
-//! layers on top of these types without changing them.
+//! - **Phase 1 — domain model:** tiles, entities, the grid, the world state
+//!   container, the cave definition, input, config, replay records, and the
+//!   rendering event contract.
+//! - **Phase 2 — simulation:** the tick engine ([`engine::Engine`]), the
+//!   deterministic in-run PRNG ([`rng::RunRandom`]), the C64 cave decoder
+//!   ([`c64::decode_cave`], built on the disassembly-pinned [`c64::C64Random`]
+//!   generator), the BDCFF parser ([`bdcff::parse_bdcff`]), and the replay
+//!   runner ([`replay::run_replay`]) that the server uses to verify submitted
+//!   scores.
 //!
-//! The one executable primitive shipped in Phase 1 is [`c64::C64Random`], the
-//! C64 cave generator, pinned by reference vectors taken from the original
-//! game's disassembly.
+//! Phases 3 and 4 (the HTTP API and the WASM/Three.js client) consume this
+//! crate without changing it.
 
 #![warn(missing_docs)]
 #![warn(missing_debug_implementations)]
@@ -38,10 +41,12 @@
 // of switching to `extern crate alloc` + `#![no_std]`; for now the crate links
 // `std` (which the API and the WASM bridge both do anyway).
 
+pub mod bdcff;
 pub mod c64;
 pub mod cave;
 pub mod config;
 pub mod direction;
+pub mod engine;
 pub mod entity;
 pub mod error;
 pub mod event;
@@ -49,18 +54,23 @@ pub mod grid;
 pub mod input;
 pub mod point;
 pub mod replay;
+pub mod rng;
 pub mod tile;
 pub mod world;
 
+pub use bdcff::parse_bdcff;
+pub use c64::{decode_cave, C64Random};
 pub use cave::{CaveDefinition, CaveMeta, CaveSource, Difficulty, Palette, Rgb};
 pub use config::{AmoebaConfig, Chance, PhysicsConfig, ScoringConfig};
 pub use direction::Direction;
+pub use engine::Engine;
 pub use entity::{AmoebaCell, Enemy, EnemyKind, Player};
 pub use error::CoreError;
 pub use event::{DeltaEvent, ExplosionKind, Snapshot};
 pub use grid::Grid;
 pub use input::InputFlags;
 pub use point::Point;
-pub use replay::{Replay, ReplayInput};
+pub use replay::{run_replay, Replay, ReplayInput, ReplayOutcome};
+pub use rng::RunRandom;
 pub use tile::Tile;
 pub use world::{FailureCause, RunStatus, World};

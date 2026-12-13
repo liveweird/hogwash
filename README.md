@@ -76,17 +76,20 @@ hogwash/
 ├── crates/
 │   ├── hogwash-core/              # Pure deterministic engine + parsers
 │   │   └── src/
+│   │       ├── bdcff.rs           # BDCFF v0.32 text parser
+│   │       ├── c64.rs             # C64 cave decoder + pinned generator + cell codes
 │   │       ├── cave.rs            # CaveDefinition, CaveMeta, Palette, Difficulty
-│   │       ├── c64.rs             # C64 cave generator (pinned) + cell codes
 │   │       ├── config.rs          # PhysicsConfig, Chance, Amoeba/Scoring tuning
 │   │       ├── direction.rs       # Direction (+ C64 facing encoding)
+│   │       ├── engine.rs          # The tick engine (per-tick simulation)
 │   │       ├── entity.rs          # Player, Enemy, AmoebaCell
 │   │       ├── error.rs           # CoreError
 │   │       ├── event.rs           # DeltaEvent, Snapshot (rendering contract)
 │   │       ├── grid.rs            # Grid container
 │   │       ├── input.rs           # InputFlags
 │   │       ├── point.rs           # Point
-│   │       ├── replay.rs          # Replay, ReplayInput
+│   │       ├── replay.rs          # Replay, ReplayInput, run_replay
+│   │       ├── rng.rs             # RunRandom (deterministic in-run PRNG)
 │   │       ├── tile.rs            # Tile
 │   │       └── world.rs           # World state container
 │   ├── hogwash-wasm/              # wasm-bindgen bridge            (Phase 4)
@@ -102,9 +105,9 @@ hogwash/
 
 | Phase | Scope | Status |
 |-------|-------|--------|
-| **1** | Workspace architecture, `contracts/openapi.yaml`, core domain structs/enums, C64 generator primitive | ✅ done |
-| **2** | Pure Rust core: tick engine, BDCFF parser, C64 command decoder, replay runner + unit tests | ⏳ next |
-| **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ⏳ |
+| **1** | Workspace architecture, `contracts/openapi.yaml`, core domain structs/enums, C64 generator primitive | ✅ done (v0.1.0) |
+| **2** | Pure Rust core: tick engine, BDCFF parser, C64 command decoder, replay runner + unit tests | ✅ done (v0.2.0) |
+| **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ⏳ next |
 | **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ⏳ |
 
 Each phase is committed, tagged and released before the next begins.
@@ -136,13 +139,17 @@ A [`justfile`](./justfile) wraps these (`just --list` to see all targets).
 
 - **BDCFF** — the Boulder Dash Common File Format, Tim Stridmann's text proposal
   (v0.32). Map-coded (`.`, `W`, `P`, `X`, …) and object-coded (`Point` / `Line`
-  / `Rectangle` / `FillRect`) caves. Parsed in Phase 2.
+  / `Rectangle` / `FillRect` / `Raster`) caves; parsed by
+  `crates/hogwash-core/src/bdcff.rs`. `SLIME`, `HIDDENOUTBOX` and the expanding
+  walls are recognised but rejected with `CoreError::Unsupported`.
 - **C64 procedural caves** — the original 1984 byte format: a 32-byte header, a
   seeded random fill, and point/line/box drawing commands. The generator
   (`crates/hogwash-core/src/c64.rs`) is a faithful reproduction of
   `next_cave_random` (`$6CED`) from the original disassembly, including the
   6502 `ADC` carry semantics, and is pinned by reference vectors from the
-  worked example in the disassembly documentation.
+  worked example in the disassembly documentation. `decode_cave` reproduces the
+  full cave (fill → steel border → object commands → runnable
+  `CaveDefinition`), verified against the documented worked example.
 
 ## License
 
