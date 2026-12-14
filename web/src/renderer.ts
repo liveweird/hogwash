@@ -113,11 +113,12 @@ export class CaveRenderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(cave.palette.background);
 
-    // A fixed side-on camera: it looks straight at the cave plane and only
-    // *scrolls* (smoothly following the miner), so the 3D relief reads through
-    // parallax as the view pans.
+    // A fixed side-on camera: it looks straight at the cave plane. The view is
+    // framed a touch smaller than the cave in both axes and the smoothed
+    // focus is clamped to the cave bounds, so the camera scrolls after the
+    // miner without ever revealing the void beyond the cave edge.
     this.camera = new THREE.PerspectiveCamera(50, startWidth / startHeight, 0.1, 200);
-    const distance = this.height / 2 / Math.tan((25 * Math.PI) / 180) + 2;
+    const distance = this.viewHeight() / 2 / Math.tan((25 * Math.PI) / 180) + 1.2;
     this.focus = new THREE.Vector3(this.width / 2, this.height / 2, 0);
     this.camera.position.set(this.focus.x, this.focus.y, distance);
 
@@ -312,9 +313,10 @@ export class CaveRenderer {
       });
     }
 
-    // The camera scrolls smoothly after the miner.
+    // The camera scrolls smoothly after the miner, clamped to the cave.
     const ease = 1 - Math.exp(-6 * delta);
-    this.focus.lerp(this.currentPlayer, ease);
+    const target = this.clampFocus(this.currentPlayer);
+    this.focus.lerp(target, ease);
     this.camera.position.set(this.focus.x, this.focus.y, this.camera.position.z);
     this.camera.lookAt(this.focus.x, this.focus.y, 0);
 
@@ -534,6 +536,30 @@ export class CaveRenderer {
   /// Maps a grid cell onto its world-space centre.
   private cellToWorld(x: number, y: number): THREE.Vector3 {
     return new THREE.Vector3(x + 0.5, this.height - 1 - y + 0.5, 0);
+  }
+
+  /// The world-space height the camera frames: a touch smaller than the cave
+  /// on both axes, so the smoothed focus can follow the miner without ever
+  /// sliding the view past the cave's edge.
+  private viewHeight(): number {
+    return Math.max(this.height * 0.9, 4);
+  }
+
+  /// Keeps the smoothed camera focus inside the cave: each axis is clamped to
+  /// the range where the framed view stays within the cave bounds (an axis
+  /// the view already spans is simply centred).
+  private clampFocus(target: THREE.Vector3): THREE.Vector3 {
+    const viewHeight = this.viewHeight();
+    const viewWidth = viewHeight * this.camera.aspect;
+    const minY = Math.min(viewHeight / 2, this.height / 2);
+    const maxY = Math.max(this.height - viewHeight / 2, this.height / 2);
+    const minX = Math.min(viewWidth / 2, this.width / 2);
+    const maxX = Math.max(this.width - viewWidth / 2, this.width / 2);
+    return new THREE.Vector3(
+      THREE.MathUtils.clamp(target.x, minX, maxX),
+      THREE.MathUtils.clamp(target.y, minY, maxY),
+      0,
+    );
   }
 }
 

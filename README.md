@@ -12,6 +12,12 @@ compiled **twice from one source of truth**:
 - natively into the **Rust backend** (`hogwash-api`) so the server can re-run a
   submitted replay and verify the score before it reaches the leaderboard.
 
+![The classic C64 cave mid-run: PBR tile relief, dynamic lighting and a
+smoothly scrolling camera](./docs/screenshot.png)
+
+*The classic C64 cave, mid-run in headless Chromium (`cd web && npm run
+screenshot` re-captures it).*
+
 ---
 
 ## Architecture
