@@ -1,5 +1,7 @@
 # Hogwash
 
+[![ci](https://github.com/liveweird/hogwash/actions/workflows/ci.yml/badge.svg)](https://github.com/liveweird/hogwash/actions/workflows/ci.yml)
+
 A modern, 3D browser-based re-creation of the classic 1984 **Boulder Dash**
 (First Star Software, 1984 — single player), with the *exact* deterministic grid
 physics and the original cave data, rendered from a fixed side-on 3D viewpoint
