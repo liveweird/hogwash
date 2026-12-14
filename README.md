@@ -151,6 +151,7 @@ hogwash/
 | **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ✅ done (v0.3.0) |
 | **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ✅ done (v0.4.0) |
 | **5** | Playability & CI: pause, touch controls, persisted mute preference, GitHub Actions gates | ✅ done (v0.5.0) |
+| **6** | More caves: five new original BDCFF caves — boulders, fireflies, a seeded random fill and an amoeba — each pinned by a verified completion replay | ✅ done (v0.6.0) |
 
 Each phase is committed, tagged and released before the next begins.
 
@@ -219,6 +220,13 @@ Playwright E2E smoke tests. `just ci` mirrors it locally.
   / `Rectangle` / `FillRect` / `Raster`) caves; parsed by
   `crates/hogwash-core/src/bdcff.rs`. `SLIME`, `HIDDENOUTBOX` and the expanding
   walls are recognised but rejected with `CoreError::Unsupported`.
+- **Set one** — five original caves authored for this re-creation
+  (`caves/bdcff-set-one.bdcff`): *First Descent* (a safe starter), *Boulder
+  Alley* (boulders guarding a greed pocket), *Firefly Flats* (a sealed firefly
+  patrol over bonus gems), *Shifting Sands* (an object-coded cave with a seeded
+  random fill) and *Amoeba Grotto* (a growing colony under the route). Each is
+  proven completable: the API test suite re-verifies recorded winning replays
+  through the real replay-verifying endpoint.
 - **C64 procedural caves** — the original 1984 byte format: a 32-byte header, a
   seeded random fill, and point/line/box drawing commands. The generator
   (`crates/hogwash-core/src/c64.rs`) is a faithful reproduction of

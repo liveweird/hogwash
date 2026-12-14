@@ -101,7 +101,8 @@ async fn lists_packs_and_caves() {
     let response = send(&mut app, get("/api/v1/caves")).await;
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_of(response).await;
-    // The shipped catalog: the BDCFF samples + the classic C64 cave, sorted.
+    // The shipped catalog: the BDCFF samples + the set-one caves + the classic
+    // C64 cave, sorted.
     let pack_ids: Vec<&str> = body["packs"]
         .as_array()
         .expect("packs")
@@ -109,17 +110,23 @@ async fn lists_packs_and_caves() {
         .map(|pack| pack["packId"].as_str().expect("packId"))
         .collect();
     assert_eq!(pack_ids, ["bdcff", "c64-classic"]);
-    // 2 BDCFF caves + 5 C64 difficulty levels.
-    assert_eq!(body["caves"].as_array().expect("caves").len(), 7);
+    // 2 BDCFF samples + 5 BDCFF set-one caves + 5 C64 difficulty levels.
+    assert_eq!(body["caves"].as_array().expect("caves").len(), 12);
 }
 
 #[tokio::test]
 async fn filters_caves_by_pack() {
     let mut app = app().await;
+    // The C64 pack: one cave at five difficulty levels.
     let response = send(&mut app, get("/api/v1/caves?pack=c64-classic")).await;
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_of(response).await;
     assert_eq!(body["caves"].as_array().expect("caves").len(), 5);
+    // The BDCFF pack: the two samples plus the five set-one caves.
+    let response = send(&mut app, get("/api/v1/caves?pack=bdcff")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_of(response).await;
+    assert_eq!(body["caves"].as_array().expect("caves").len(), 7);
     // Packs are always listed in full; only the caves are filtered.
     assert_eq!(body["packs"].as_array().expect("packs").len(), 2);
 }
@@ -182,6 +189,32 @@ async fn serves_a_full_bdcff_cave() {
     let text =
         std::fs::read_to_string(caves_dir().join("bdcff-samples.bdcff")).expect("the BDCFF sample");
     assert_eq!(body["source"]["payload"], text);
+}
+
+#[tokio::test]
+async fn the_new_set_is_listed_with_expected_metadata() {
+    // Pins the set-one caves' ids (derived from their names), difficulties and
+    // quotas — a rename would change the id and orphan every saved replay.
+    let mut app = app().await;
+    let body = json_of(send(&mut app, get("/api/v1/caves")).await).await;
+    let caves = body["caves"].as_array().expect("caves");
+    let expected = [
+        ("bdcff-first-descent", "First Descent", "easy", 3),
+        ("bdcff-boulder-alley", "Boulder Alley", "normal", 4),
+        ("bdcff-firefly-flats", "Firefly Flats", "hard", 3),
+        ("bdcff-shifting-sands", "Shifting Sands", "hard", 4),
+        ("bdcff-amoeba-grotto", "Amoeba Grotto", "expert", 4),
+    ];
+    for (cave_id, name, difficulty, quota) in expected {
+        let entry = caves
+            .iter()
+            .find(|cave| cave["caveId"] == cave_id)
+            .unwrap_or_else(|| panic!("the catalog must serve {cave_id}"));
+        assert_eq!(entry["name"], name, "{cave_id}");
+        assert_eq!(entry["difficulty"], difficulty, "{cave_id}");
+        assert_eq!(entry["diamondsRequired"], quota, "{cave_id}");
+        assert_eq!(entry["packId"], "bdcff", "{cave_id}");
+    }
 }
 
 #[tokio::test]
@@ -261,6 +294,108 @@ async fn a_submitted_run_reaches_the_leaderboard() {
     assert_eq!(entries[0]["rank"], 1);
     assert_eq!(entries[0]["score"], 10);
     assert_eq!(entries[0]["completed"], true);
+}
+
+/// The direction flag for one replay input.
+fn dir_flag(dir: &str) -> Value {
+    match dir {
+        "up" => json!({"up": true}),
+        "down" => json!({"down": true}),
+        "left" => json!({"left": true}),
+        "right" => json!({"right": true}),
+        _ => panic!("unknown direction {dir}"),
+    }
+}
+
+/// The inputs for holding one direction from `from` to `to`, inclusive.
+fn hold(dir: &'static str, from: u32, to: u32) -> Vec<(u32, &'static str)> {
+    (from..=to).map(|tick| (tick, dir)).collect()
+}
+
+/// One recorded winning run of the shipped BDCFF set: the cave, the inputs,
+/// and the outcome the server must compute.
+struct SetOneRun {
+    cave_id: &'static str,
+    inputs: Vec<(u32, &'static str)>,
+    score: u32,
+    gems: u16,
+    ticks: u32,
+}
+
+#[tokio::test]
+async fn every_cave_in_the_new_set_is_completable() {
+    // The playability proof for `caves/bdcff-set-one.bdcff`: every cave in the
+    // set is completable through the real, replay-verifying endpoint.
+    let runs = [
+        SetOneRun {
+            cave_id: "bdcff-first-descent",
+            inputs: [
+                hold("right", 0, 28),
+                hold("down", 29, 46),
+                hold("right", 47, 54),
+            ]
+            .concat(),
+            score: 30,
+            gems: 3,
+            ticks: 55,
+        },
+        SetOneRun {
+            cave_id: "bdcff-boulder-alley",
+            inputs: hold("right", 0, 36),
+            score: 40,
+            gems: 4,
+            ticks: 37,
+        },
+        SetOneRun {
+            cave_id: "bdcff-firefly-flats",
+            inputs: hold("right", 0, 36),
+            score: 30,
+            gems: 3,
+            ticks: 37,
+        },
+        SetOneRun {
+            cave_id: "bdcff-shifting-sands",
+            inputs: [hold("down", 0, 17), hold("right", 18, 53)].concat(),
+            score: 70,
+            gems: 6,
+            ticks: 54,
+        },
+        SetOneRun {
+            cave_id: "bdcff-amoeba-grotto",
+            inputs: hold("right", 0, 36),
+            score: 40,
+            gems: 4,
+            ticks: 37,
+        },
+    ];
+    let mut app = app().await;
+    for run in &runs {
+        let body = json!({
+            "caveId": run.cave_id,
+            "playerName": "Set One",
+            "replay": {
+                "inputs": run.inputs
+                    .iter()
+                    .map(|(tick, dir)| json!({"tick": tick, "input": dir_flag(dir)}))
+                    .collect::<Vec<_>>()
+            }
+        });
+        let response = send(&mut app, post_json("/api/v1/scores", body)).await;
+        assert_eq!(response.status(), StatusCode::CREATED, "{}", run.cave_id);
+        let receipt = json_of(response).await;
+        assert_eq!(receipt["verified"], true, "{}", run.cave_id);
+        assert_eq!(receipt["completed"], true, "{}", run.cave_id);
+        assert_eq!(receipt["score"], run.score, "{}", run.cave_id);
+        assert_eq!(receipt["gemsCollected"], run.gems, "{}", run.cave_id);
+        assert_eq!(receipt["ticksUsed"], run.ticks, "{}", run.cave_id);
+        // CaveTime 30 s => 200 ticks; the rest is reported back.
+        assert_eq!(
+            receipt["timeRemainingTicks"],
+            200 - run.ticks,
+            "{}",
+            run.cave_id
+        );
+    }
 }
 
 #[tokio::test]

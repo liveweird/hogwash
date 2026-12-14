@@ -13,13 +13,13 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.1"
+version = "0.6.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 # Internal
-hogwash-core = { version = "0.5.1", path = "crates/hogwash-core" }
+hogwash-core = { version = "0.6.0", path = "crates/hogwash-core" }
 
 # Serialization for the shared domain types (a pure data format, not I/O).
 serde = { version = "1", features = ["derive"] }
