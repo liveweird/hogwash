@@ -14,6 +14,7 @@
           <span class="hud-item">score <b id="hud-score">0</b></span>
           <span class="hud-item">gems <b id="hud-gems">0 / 0</b></span>
           <span class="hud-item">time <b id="hud-time">0:00</b></span>
+          <span class="hud-item paused" id="hud-paused" hidden>paused</span>
           <button id="mute" type="button">mute</button>
           <button id="quit" type="button">quit</button>
         </div>
@@ -33,13 +34,23 @@
         <section id="game" hidden>
           <div id="canvas-host"></div>
           <div id="overlay" hidden></div>
+          <div id="touch" hidden>
+            <div class="touch-dpad">
+              <button class="dpad-up" type="button" data-code="ArrowUp" aria-label="move up">▲</button>
+              <button class="dpad-left" type="button" data-code="ArrowLeft" aria-label="move left">◀</button>
+              <button class="dpad-right" type="button" data-code="ArrowRight" aria-label="move right">▶</button>
+              <button class="dpad-down" type="button" data-code="ArrowDown" aria-label="move down">▼</button>
+            </div>
+            <button id="touch-action" type="button" data-code="KeyZ" aria-label="dig">dig</button>
+          </div>
         </section>
       </main>
       <p id="status" role="status"></p>
       <footer>
         <p>
-          arrows / WASD move · Z / space action (dig, snap) · Esc quits —
-          every run is a replay the server re-runs before it counts.
+          arrows / WASD move · Z / space action (dig, snap) · P pause · Esc quits —
+          touch controls appear on touch screens. Every run is a replay the
+          server re-runs before it counts.
         </p>
       </footer>
     </div>

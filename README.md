@@ -115,9 +115,15 @@ hogwash/
 │       │   ├── lib.rs             # AppState + router
 │       │   └── main.rs            # Server binary + env config
 │       └── tests/                 # api.rs (endpoints) + contract.rs (drift)
+├── .github/workflows/
+│   └── ci.yml                     # every quality gate, on push + PR      (Phase 5 ✅)
+├── docs/
+│   └── screenshot.png             # hero shot (npm run screenshot)
 ├── scripts/
 │   └── e2e-up.sh                  # API + Vite bring-up for Playwright
 └── web/                           # Three.js client                (Phase 4 ✅)
+    ├── scripts/
+    │   └── screenshot.mjs         # captures docs/screenshot.png
     ├── src/
     │   ├── api.ts                 # Typed API client (the contract)
     │   ├── types.ts               # Contract + core wire types
@@ -128,8 +134,8 @@ hogwash/
     │   ├── main.ts                # Client entry point
     │   └── wasm/                  # wasm-pack output (gitignored; just wasm-build)
     └── tests/
-        ├── unit/                  # Vitest (api, session, hud)
-        └── e2e/                   # Playwright smoke tests
+        ├── unit/                  # Vitest (api, session, hud, synth)
+        └── e2e/                   # Playwright smoke tests (incl. touch)
 ```
 
 ---
@@ -142,6 +148,7 @@ hogwash/
 | **2** | Pure Rust core: tick engine, BDCFF parser, C64 command decoder, replay runner + unit tests | ✅ done (v0.2.0) |
 | **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ✅ done (v0.3.0) |
 | **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ✅ done (v0.4.0) |
+| **5** | Playability & CI: pause, touch controls, persisted mute preference, GitHub Actions gates | ✅ done (v0.5.0) |
 
 Each phase is committed, tagged and released before the next begins.
 
@@ -179,15 +186,27 @@ The API reads its configuration from the environment: `HOGWASH_CAVES_DIR`
 `crates/hogwash-api/hogwash.db`) and `HOGWASH_BIND` (default `127.0.0.1:3000`).
 The database is created and migrated on first run.
 
+Controls: arrows / WASD move, Z or space action (dig, snap), **P pause**,
+Esc quit; on touch screens an on-screen d-pad and dig button appear instead.
+The mute preference survives sessions.
+
 ### Web tests
 
 ```sh
 cd web
 npm install
-npm test          # Vitest unit tests (API client, run driver, HUD)
+npm test          # Vitest unit tests (API client, run driver, HUD, synth)
 npm run test:e2e  # Playwright E2E: real stack, real browser (scripts/e2e-up.sh
                   # brings up the API with a fresh in-memory database + Vite)
+npm run ci        # all of the above plus the type check — what CI runs
 ```
+
+### Continuous integration
+
+[`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs every gate on
+push and pull request — Rust format check, clippy (`-D warnings`), the full
+Rust test suite, then the web client's type check, Vitest units and the
+Playwright E2E smoke tests. `just ci` mirrors it locally.
 
 ---
 

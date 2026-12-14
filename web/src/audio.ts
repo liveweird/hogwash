@@ -7,21 +7,51 @@
 /// The sounds the game cues.
 export type SfxName = 'dig' | 'gem' | 'explode' | 'unlock' | 'win' | 'lose';
 
+/// The localStorage key the mute preference survives sessions under.
+const MUTE_STORAGE_KEY = 'hogwash:muted';
+
+/// Reads the stored mute preference. Storage is optional (private windows,
+/// sandboxed frames): absence simply means "not muted".
+function storedMute(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/// Writes the mute preference, if storage is available at all.
+function storeMute(muted: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+    }
+  } catch {
+    // Storage unavailable: the preference just won't survive this session.
+  }
+}
+
 /// A tiny synthesizer for the game's sound effects.
 export class Sfx {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
-  private muted = false;
+  private muted: boolean;
+
+  /// The synth, starting muted when the stored preference says so.
+  constructor() {
+    this.muted = storedMute();
+  }
 
   /// Whether the synth is muted.
   isMuted(): boolean {
     return this.muted;
   }
 
-  /// Mutes (or unmutes) the synth.
+  /// Mutes (or unmutes) the synth, persisting the preference.
   setMuted(muted: boolean): void {
     this.muted = muted;
+    storeMute(muted);
     if (this.master !== null) {
       this.master.gain.value = muted ? 0 : 1;
     }

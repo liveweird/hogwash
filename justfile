@@ -45,3 +45,10 @@ web-dev:
 # Run the Playwright E2E smoke tests (Phase 4).
 e2e:
     cd web && npm run test:e2e
+
+# Run every quality gate the CI runs (.github/workflows/ci.yml).
+ci:
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo test --workspace
+    cd web && npm run ci

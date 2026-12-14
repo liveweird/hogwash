@@ -69,6 +69,11 @@ h1 {
   font-size: 1.1rem;
 }
 
+.hud-item.paused {
+  color: var(--gold);
+  letter-spacing: 0.15em;
+}
+
 button {
   background: var(--panel);
   color: var(--text);
@@ -172,6 +177,61 @@ main {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Touch controls: a d-pad and the action button, shown on touch screens and
+   layered over the cave. The buttons swallow gestures so a held thumb does not
+   scroll or zoom the page. */
+#touch {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0.7rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 0.9rem;
+  pointer-events: none;
+}
+
+.touch-dpad {
+  display: grid;
+  grid-template-areas:
+    '. up .'
+    'left . right'
+    '. down .';
+  gap: 0.35rem;
+}
+
+.dpad-up {
+  grid-area: up;
+}
+
+.dpad-left {
+  grid-area: left;
+}
+
+.dpad-right {
+  grid-area: right;
+}
+
+.dpad-down {
+  grid-area: down;
+}
+
+#touch button {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  min-width: 3.4rem;
+  min-height: 3.4rem;
+  font-size: 1.2rem;
+  background: rgba(26, 26, 34, 0.82);
+}
+
+#touch-action {
+  min-width: 4.6rem;
+  letter-spacing: 0.1em;
 }
 
 #overlay {

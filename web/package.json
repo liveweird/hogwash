@@ -1,7 +1,7 @@
 {
   "name": "hogwash-web",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Hogwash — Three.js client for the deterministic Boulder Dash re-creation.",
   "scripts": {
@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "ci": "tsc --noEmit && vitest run && playwright test",
     "screenshot": "node scripts/screenshot.mjs"
   },
   "dependencies": {

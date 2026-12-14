@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# The quality gates, exactly as `just ci` runs them locally: Rust formatting,
+# lint and tests; then the web client's type check, unit tests and E2E smoke
+# tests (which bring the real stack up via scripts/e2e-up.sh).
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Rust format check
+        run: cargo fmt --all -- --check
+
+      - name: Rust lint (warnings are errors)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Rust tests
+        run: cargo test --workspace
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+
+      - name: Install the E2E browser
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+
+      - name: Web gates (types, units, E2E)
+        run: npm run ci
+        working-directory: web

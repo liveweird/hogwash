@@ -1,7 +1,7 @@
 // Unit tests for the run driver: input mapping, the tick loop, and the
 // replay recording the server verifies.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_TICK_MS,
@@ -146,6 +146,43 @@ describe('GameRunner', () => {
     expect(seen.ended).not.toBeNull();
     expect(seen.ended?.status).toBe('Completed');
     expect(seen.ticks).toBe(1);
+  });
+
+  it('pauses and resumes the tick loop without losing the run', () => {
+    vi.useFakeTimers();
+    try {
+      const session = new FakeSession();
+      let ticks = 0;
+      const runner = new GameRunner(session, {
+        tickMs: 150,
+        onTick: () => {
+          ticks += 1;
+        },
+      });
+      runner.start();
+      vi.advanceTimersByTime(300); // two ticks.
+      expect(ticks).toBe(2);
+
+      runner.setPaused(true);
+      expect(runner.isPaused()).toBe(true);
+      vi.advanceTimersByTime(600); // suspended: nothing ticks.
+      expect(ticks).toBe(2);
+      runner.tick(); // manual ticks are suspended too.
+      expect(ticks).toBe(2);
+
+      runner.setPaused(false);
+      vi.advanceTimersByTime(150);
+      expect(ticks).toBe(3);
+      expect(runner.isPaused()).toBe(false);
+
+      // A paused runner stays asleep through start().
+      runner.setPaused(true);
+      runner.start();
+      vi.advanceTimersByTime(300);
+      expect(ticks).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ignores presses of keys that do not drive the game', () => {

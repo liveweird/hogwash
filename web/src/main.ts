@@ -43,6 +43,17 @@ function cuesFor(events: readonly CoreDeltaEvent[], finished: CoreSnapshot | nul
   return [...cues];
 }
 
+/// Whether this device gets on-screen touch controls: a coarse pointer or
+/// touch events, i.e. phones and tablets rather than desktops.
+function hasTouchControls(): boolean {
+  return (
+    (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches) ||
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0
+  );
+}
+
 /// Runs the client.
 async function main(): Promise<void> {
   const status = must<HTMLParagraphElement>('status');
@@ -53,6 +64,8 @@ async function main(): Promise<void> {
   const overlay = must<HTMLElement>('overlay');
   const caveMenu = must<HTMLElement>('cave-menu');
   const nameInput = must<HTMLInputElement>('player-name');
+  const touch = must<HTMLElement>('touch');
+  const hudPaused = must<HTMLElement>('hud-paused');
   const hudRefs: HudRefs = {
     score: must<HTMLElement>('hud-score'),
     gems: must<HTMLElement>('hud-gems'),
@@ -91,6 +104,40 @@ async function main(): Promise<void> {
   let keyHandler: ((event: KeyboardEvent) => void) | null = null;
   let upHandler: ((event: KeyboardEvent) => void) | null = null;
   let currentCaveId = '';
+  let paused = false;
+
+  /// Suspends or resumes the tick loop (and the HUD's paused marker).
+  function setPaused(next: boolean): void {
+    if (runner === null) {
+      return;
+    }
+    paused = next;
+    runner.setPaused(next);
+    hudPaused.hidden = !next;
+  }
+
+  // Touch controls drive the same held-key path as the keyboard: press() on
+  // pointerdown, release on pointerup/cancel. Pointer capture keeps a thumb
+  // that slides off a button from sticking its direction down.
+  if (hasTouchControls()) {
+    for (const button of touch.querySelectorAll<HTMLButtonElement>('button[data-code]')) {
+      const code = button.dataset.code ?? '';
+      const release = () => runner?.press(code, false);
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        try {
+          button.setPointerCapture(event.pointerId);
+        } catch {
+          // Capture is a nicety; the release paths below still cover it.
+        }
+        runner?.press(code, true);
+      });
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('lostpointercapture', release);
+      button.addEventListener('contextmenu', (event) => event.preventDefault());
+    }
+  }
 
   function stopRun(): void {
     runner?.stop();
@@ -126,6 +173,9 @@ async function main(): Promise<void> {
     hud.hidden = false;
     overlay.hidden = true;
     status.textContent = '';
+    paused = false;
+    hudPaused.hidden = true;
+    touch.hidden = !hasTouchControls();
 
     let session: GameSession;
     try {
@@ -161,6 +211,10 @@ async function main(): Promise<void> {
         backToMenu();
         return;
       }
+      if (event.code === 'KeyP') {
+        setPaused(!paused);
+        return;
+      }
       if (isGameKey(event.code)) {
         event.preventDefault();
         runner?.press(event.code, true);
@@ -179,8 +233,10 @@ async function main(): Promise<void> {
 
   function backToMenu(): void {
     stopRun();
+    paused = false;
     game.hidden = true;
     hud.hidden = true;
+    hudPaused.hidden = true;
     overlay.hidden = true;
     menu.hidden = false;
     status.textContent = '';
@@ -192,6 +248,9 @@ async function main(): Promise<void> {
   async function finishRun(snapshot: CoreSnapshot, playerName: string): Promise<void> {
     const activeRunner = runner;
     stopRun();
+
+    // The overlay owns the screen now: touch controls would overlap it.
+    touch.hidden = true;
 
     if (snapshot.status !== 'Completed' || activeRunner === null) {
       overlay.hidden = false;

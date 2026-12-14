@@ -36,6 +36,15 @@ test('a completed run is verified by the server and reaches the leaderboard', as
   await expect(page.locator('.leaderboard td', { hasText: 'E2E Miner' })).toBeVisible();
 });
 
+test('P pauses and resumes the run', async ({ page }) => {
+  await page.goto('/');
+  await startCave(page, 'bdcff-sample-cave');
+  await page.keyboard.press('KeyP');
+  await expect(page.locator('#hud-paused')).toBeVisible();
+  await page.keyboard.press('KeyP');
+  await expect(page.locator('#hud-paused')).toBeHidden();
+});
+
 test('Escape quits back to the menu', async ({ page }) => {
   await page.goto('/');
   await startCave(page, 'bdcff-sample-cave');

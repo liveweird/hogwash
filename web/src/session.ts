@@ -89,6 +89,8 @@ export class GameRunner {
   private readonly held = new Set<string>();
   private readonly recorded: ReplayInput[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
+  private started = false;
+  private paused = false;
   private finished = false;
 
   constructor(session: LogicSession, options: RunnerOptions = {}) {
@@ -117,10 +119,34 @@ export class GameRunner {
 
   /// Begins the tick loop. Idempotent.
   start(): void {
-    if (this.timer !== null || this.finished) {
+    if (this.timer !== null || this.finished || this.paused) {
       return;
     }
+    this.started = true;
     this.timer = setInterval(() => this.tick(), this.tickMs);
+  }
+
+  /// Whether the tick loop is suspended (see [`GameRunner.setPaused`]).
+  isPaused(): boolean {
+    return this.paused;
+  }
+
+  /// Suspends (or resumes) the tick loop without losing the run: the recorded
+  /// replay and the held keys survive a pause. A finished run ignores it, and
+  /// [`GameRunner.start`] stays asleep while paused.
+  setPaused(paused: boolean): void {
+    if (this.finished) {
+      return;
+    }
+    this.paused = paused;
+    if (paused) {
+      if (this.timer !== null) {
+        clearInterval(this.timer);
+        this.timer = null;
+      }
+    } else if (this.started && this.timer === null) {
+      this.timer = setInterval(() => this.tick(), this.tickMs);
+    }
   }
 
   /// Stops the tick loop (the run keeps its recorded state).
@@ -140,7 +166,7 @@ export class GameRunner {
   /// snapshot and events, records the run, and notifies the listeners. When
   /// the run ends, the loop stops and [`RunnerOptions.onEnd`] fires once.
   tick(): void {
-    if (this.finished) {
+    if (this.finished || this.paused) {
       return;
     }
     const flags = flagsFromHeld(this.held);
