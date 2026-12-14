@@ -12,7 +12,7 @@ jobs:
   gates:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -29,7 +29,19 @@ jobs:
       - name: Rust tests
         run: cargo test --workspace
 
-      - uses: actions/setup-node@v4
+      # The web client imports the WASM bridge from web/src/wasm, which is
+      # gitignored build output: build it here so the type check and the E2E
+      # tests see the real engine.
+      - name: Add the wasm32 target
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: curl -sSf https://rustwasm.github.io/wasm-pack/installer/init.sh | sh
+
+      - name: Build the WASM bridge
+        run: wasm-pack build crates/hogwash-wasm --target web --out-dir ../../web/src/wasm
+
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
