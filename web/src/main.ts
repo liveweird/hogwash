@@ -7,9 +7,16 @@ import init, { GameSession } from './wasm/hogwash_wasm.js';
 import { ApiError, getCave, getLeaderboard, listCaves, submitScore } from './api';
 import { Sfx, type SfxName } from './audio';
 import { renderCaveMenu, renderRunEnd, updateHud, type HudRefs } from './hud';
+import { loadProgress, recordVerifiedRun, storeProgress, type ProgressMap } from './progress';
 import { CaveRenderer } from './renderer';
 import { GameRunner, isGameKey, type TickResult } from './session';
-import type { CoreDeltaEvent, CoreSnapshot, LeaderboardEntry, ScoreReceipt } from './types';
+import type {
+  CaveListResponse,
+  CoreDeltaEvent,
+  CoreSnapshot,
+  LeaderboardEntry,
+  ScoreReceipt,
+} from './types';
 
 /// The miner name used when the menu's input is left empty.
 const DEFAULT_PLAYER_NAME = 'Rockford';
@@ -85,11 +92,10 @@ async function main(): Promise<void> {
 
   // ---- the cave menu ------------------------------------------------------
   status.textContent = '';
+  let catalog: CaveListResponse | null = null;
+  let progress: ProgressMap = loadProgress();
   try {
-    const catalog = await listCaves();
-    renderCaveMenu(caveMenu, catalog, (caveId) => {
-      void startCave(caveId);
-    });
+    catalog = await listCaves();
   } catch (err) {
     status.textContent =
       err instanceof ApiError
@@ -97,6 +103,7 @@ async function main(): Promise<void> {
         : 'cannot reach the API server — run `just serve` first';
     return;
   }
+  showMenu();
 
   // ---- one run at a time ---------------------------------------------------
   let runner: GameRunner | null = null;
@@ -138,6 +145,51 @@ async function main(): Promise<void> {
       button.addEventListener('contextmenu', (event) => event.preventDefault());
     }
   }
+
+  /// Shows the cave menu, rendering it fresh from the catalog and the current
+  /// progression — so badges reflect any run just finished.
+  function showMenu(): void {
+    if (catalog !== null) {
+      renderCaveMenu(caveMenu, catalog, progress, (caveId) => {
+        void startCave(caveId);
+      });
+    }
+    menu.hidden = false;
+  }
+
+  // Menu navigation: the arrow keys walk the cave buttons (wrapping), so the
+  // catalog is playable without a mouse; Enter or Space starts the focused
+  // cave (native button behaviour). Inert while a run is on screen.
+  const menuKeys = (event: KeyboardEvent): void => {
+    if (menu.hidden) {
+      return;
+    }
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      return;
+    }
+    const forward = event.code === 'ArrowDown' || event.code === 'ArrowRight';
+    const backward = event.code === 'ArrowUp' || event.code === 'ArrowLeft';
+    if (!forward && !backward) {
+      return;
+    }
+    const buttons = [...caveMenu.querySelectorAll<HTMLButtonElement>('button')];
+    if (buttons.length === 0) {
+      return;
+    }
+    event.preventDefault();
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      current < 0
+        ? forward
+          ? 0
+          : buttons.length - 1
+        : (current + (forward ? 1 : -1) + buttons.length) % buttons.length;
+    const focused = buttons[next];
+    if (focused !== undefined) {
+      focused.focus();
+    }
+  };
+  window.addEventListener('keydown', menuKeys);
 
   function stopRun(): void {
     runner?.stop();
@@ -238,8 +290,8 @@ async function main(): Promise<void> {
     hud.hidden = true;
     hudPaused.hidden = true;
     overlay.hidden = true;
-    menu.hidden = false;
     status.textContent = '';
+    showMenu();
   }
 
   /// The run ended: completed runs are submitted for verification (the server
@@ -269,6 +321,10 @@ async function main(): Promise<void> {
     let submitError: string | null = null;
     try {
       receipt = await submitScore(submission);
+      // The server re-ran the replay and verified the completion: badge the
+      // cave locally right away — the leaderboard fetch below may still fail.
+      progress = recordVerifiedRun(progress, receipt);
+      storeProgress(progress);
       const board = await getLeaderboard(receipt.caveId);
       leaderboard = board.entries;
     } catch (err) {

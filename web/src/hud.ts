@@ -1,6 +1,7 @@
 // The DOM layer: the cave menu, the in-run HUD, and the run-end overlay.
 // Kept deliberately thin — the renderer owns the 3D view, this owns the text.
 
+import type { ProgressMap } from './progress';
 import type {
   CaveListResponse,
   CoreSnapshot,
@@ -24,9 +25,11 @@ export interface HudRefs {
 }
 
 /// Renders the cave-selection menu: one section per pack, one button per cave.
+/// Caves with a verified local completion carry a best-score badge.
 export function renderCaveMenu(
   host: HTMLElement,
   catalog: CaveListResponse,
+  progress: ProgressMap,
   onSelect: (caveId: string) => void,
 ): void {
   host.replaceChildren();
@@ -59,6 +62,14 @@ export function renderCaveMenu(
         150,
       )}`;
       button.append(title, meta);
+      const record = progress[cave.caveId];
+      if (record !== undefined) {
+        button.classList.add('cave-done');
+        const best = document.createElement('span');
+        best.className = 'cave-best';
+        best.textContent = `✓ best ${record.bestScore}`;
+        button.append(best);
+      }
       button.addEventListener('click', () => onSelect(cave.caveId));
       item.append(button);
       list.append(item);

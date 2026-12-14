@@ -55,3 +55,36 @@ test('Escape quits back to the menu', async ({ page }) => {
   // The menu is still the live catalog.
   await expect(page.locator('.cave-list button')).toHaveCount(12);
 });
+
+test('a verified completion badges the cave in the menu', async ({ page }) => {
+  await page.goto('/');
+  await startCave(page, 'bdcff-sample-cave');
+
+  // Complete and verify a run, then quit: the menu re-renders and the cave
+  // now carries its server-verified best score.
+  await page.keyboard.down('ArrowRight');
+  await expect(page.locator('#overlay h2')).toHaveText('Cave completed!');
+  await page.keyboard.up('ArrowRight');
+  await page.locator('#quit').click();
+
+  const badge = page.locator('button[data-cave-id="bdcff-sample-cave"] .cave-best');
+  await expect(badge).toContainText('✓ best');
+  // The badge is local progression: an untouched cave carries none.
+  await expect(page.locator('button[data-cave-id="bdcff-vault"] .cave-best')).toHaveCount(0);
+});
+
+test('arrow keys walk the cave menu', async ({ page }) => {
+  await page.goto('/');
+  // The menu renders once the WASM engine and the catalog are ready; wait for
+  // it before driving the keys.
+  await expect(page.locator('.cave-list button').first()).toBeVisible();
+  // From no focus, the first arrow lands on the first cave…
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.cave-list button').first()).toBeFocused();
+  // …and walking up from the first wraps to the last…
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.cave-list button').last()).toBeFocused();
+  // …while walking down from the last wraps back to the first.
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.cave-list button').first()).toBeFocused();
+});

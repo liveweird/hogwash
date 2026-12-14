@@ -133,10 +133,11 @@ hogwash/
     │   ├── renderer.ts            # Three.js scene: PBR, particles, interpolation
     │   ├── audio.ts               # Web Audio SFX synthesizer
     │   ├── hud.ts                 # Menu / HUD / run-end DOM
+    │   ├── progress.ts            # Local progression: verified best scores
     │   ├── main.ts                # Client entry point
     │   └── wasm/                  # wasm-pack output (gitignored; just wasm-build)
     └── tests/
-        ├── unit/                  # Vitest (api, session, hud, synth)
+        ├── unit/                  # Vitest (api, session, hud, progress, synth)
         └── e2e/                   # Playwright smoke tests (incl. touch)
 ```
 
@@ -152,6 +153,7 @@ hogwash/
 | **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ✅ done (v0.4.0) |
 | **5** | Playability & CI: pause, touch controls, persisted mute preference, GitHub Actions gates | ✅ done (v0.5.0) |
 | **6** | More caves: five new original BDCFF caves — boulders, fireflies, a seeded random fill and an amoeba — each pinned by a verified completion replay | ✅ done (v0.6.0) |
+| — | Cave-selection & progression polish: locally-tracked verified completions (best-score badges on the menu), arrow-key menu navigation | ✅ done (v0.6.1) |
 
 Each phase is committed, tagged and released before the next begins.
 

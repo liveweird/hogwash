@@ -159,6 +159,16 @@ main {
   font-size: 0.8rem;
 }
 
+/* A cave the player has verified completing: gold check + best score. */
+.cave-list button.cave-done {
+  border-color: var(--gold);
+}
+
+.cave-best {
+  color: var(--gold);
+  font-size: 0.8rem;
+}
+
 #game {
   position: relative;
   flex: 1;

@@ -1,7 +1,7 @@
 {
   "name": "hogwash-web",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "description": "Hogwash — Three.js client for the deterministic Boulder Dash re-creation.",
   "scripts": {
