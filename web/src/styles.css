@@ -1,0 +1,240 @@
+/* Hogwash — the client's look: dark cave chrome, monospace HUD, retro accent. */
+
+:root {
+  color-scheme: dark;
+  --bg: #101014;
+  --panel: #1a1a22;
+  --edge: #2c2c3a;
+  --text: #e8e4d8;
+  --dim: #9a958a;
+  --accent: #7fd4ff;
+  --gold: #ffd166;
+  --danger: #ff6b5e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The `hidden` attribute must win over any display rule below it. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Courier New', Courier, monospace;
+}
+
+#app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+#topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+h1 {
+  margin: 0;
+  letter-spacing: 0.35em;
+  font-size: 1.6rem;
+  color: var(--gold);
+  text-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
+}
+
+#hud {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.hud-item {
+  color: var(--dim);
+}
+
+.hud-item b {
+  color: var(--text);
+  font-size: 1.1rem;
+}
+
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--edge);
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.tagline {
+  color: var(--dim);
+  max-width: 60ch;
+}
+
+.name-field {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  color: var(--dim);
+  margin: 0.8rem 0;
+}
+
+.name-field input {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  color: var(--text);
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+  width: 16rem;
+}
+
+.pack {
+  margin: 1.2rem 0;
+}
+
+.pack h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+  color: var(--accent);
+}
+
+.pack-description {
+  color: var(--dim);
+  margin: 0 0 0.6rem;
+  max-width: 70ch;
+}
+
+.cave-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.5rem;
+}
+
+.cave-list button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem;
+}
+
+.cave-name {
+  font-weight: bold;
+}
+
+.cave-meta {
+  color: var(--dim);
+  font-size: 0.8rem;
+}
+
+#game {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#canvas-host {
+  flex: 1;
+  min-height: 60vh;
+  border: 1px solid var(--edge);
+  background: #000;
+}
+
+#canvas-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 10, 14, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+#overlay h2.win {
+  color: var(--gold);
+  margin: 0;
+}
+
+#overlay h2.lose {
+  color: var(--danger);
+  margin: 0;
+}
+
+#overlay .verified {
+  color: var(--accent);
+}
+
+#overlay p {
+  margin: 0.2rem 0;
+}
+
+.leaderboard {
+  border-collapse: collapse;
+  margin-top: 0.6rem;
+}
+
+.leaderboard th,
+.leaderboard td {
+  border: 1px solid var(--edge);
+  padding: 0.25rem 0.8rem;
+}
+
+.leaderboard th {
+  color: var(--dim);
+  font-weight: normal;
+}
+
+#status {
+  color: var(--danger);
+  min-height: 1.4em;
+  margin: 0.6rem 0 0;
+}
+
+footer {
+  color: var(--dim);
+  border-top: 1px solid var(--edge);
+  margin-top: 1rem;
+  padding-top: 0.6rem;
+  font-size: 0.85rem;
+}
+
+footer p {
+  margin: 0;
+}

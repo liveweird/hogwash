@@ -1,0 +1,231 @@
+// The client's entry point: loads the WASM engine, shows the cave menu, and
+// drives one run at a time — ticks, rendering, audio, HUD, and the
+// score-submission flow (the server verifies the replay before it counts).
+
+import init, { GameSession } from './wasm/hogwash_wasm.js';
+
+import { ApiError, getCave, getLeaderboard, listCaves, submitScore } from './api';
+import { Sfx, type SfxName } from './audio';
+import { renderCaveMenu, renderRunEnd, updateHud, type HudRefs } from './hud';
+import { CaveRenderer } from './renderer';
+import { GameRunner, isGameKey, type TickResult } from './session';
+import type { CoreDeltaEvent, CoreSnapshot, LeaderboardEntry, ScoreReceipt } from './types';
+
+/// The miner name used when the menu's input is left empty.
+const DEFAULT_PLAYER_NAME = 'Rockford';
+
+/// Grabs a required element by id.
+function must<T extends HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (element === null) {
+    throw new Error(`missing element #${id}`);
+  }
+  return element as T;
+}
+
+/// The sound cues a tick's events fire (each at most once per tick).
+function cuesFor(events: readonly CoreDeltaEvent[], finished: CoreSnapshot | null): SfxName[] {
+  const cues = new Set<SfxName>();
+  for (const event of events) {
+    if (typeof event === 'string') {
+      if (event === 'ExitOpened') {
+        cues.add('unlock');
+      }
+      continue;
+    }
+    if ('DirtDug' in event) cues.add('dig');
+    if ('GemCollected' in event) cues.add('gem');
+    if ('Explosion' in event) cues.add('explode');
+  }
+  if (finished !== null) {
+    cues.add(finished.status === 'Completed' ? 'win' : 'lose');
+  }
+  return [...cues];
+}
+
+/// Runs the client.
+async function main(): Promise<void> {
+  const status = must<HTMLParagraphElement>('status');
+  const menu = must<HTMLElement>('menu');
+  const game = must<HTMLElement>('game');
+  const hud = must<HTMLElement>('hud');
+  const canvasHost = must<HTMLElement>('canvas-host');
+  const overlay = must<HTMLElement>('overlay');
+  const caveMenu = must<HTMLElement>('cave-menu');
+  const nameInput = must<HTMLInputElement>('player-name');
+  const hudRefs: HudRefs = {
+    score: must<HTMLElement>('hud-score'),
+    gems: must<HTMLElement>('hud-gems'),
+    time: must<HTMLElement>('hud-time'),
+  };
+
+  const sfx = new Sfx();
+
+  // ---- load the engine ----------------------------------------------------
+  status.textContent = 'loading the engine…';
+  try {
+    await init();
+  } catch {
+    status.textContent = 'the engine failed to load — run `just wasm-build` first';
+    return;
+  }
+
+  // ---- the cave menu ------------------------------------------------------
+  status.textContent = '';
+  try {
+    const catalog = await listCaves();
+    renderCaveMenu(caveMenu, catalog, (caveId) => {
+      void startCave(caveId);
+    });
+  } catch (err) {
+    status.textContent =
+      err instanceof ApiError
+        ? `cannot reach the API server: ${err.message}`
+        : 'cannot reach the API server — run `just serve` first';
+    return;
+  }
+
+  // ---- one run at a time ---------------------------------------------------
+  let runner: GameRunner | null = null;
+  let renderer: CaveRenderer | null = null;
+  let keyHandler: ((event: KeyboardEvent) => void) | null = null;
+  let upHandler: ((event: KeyboardEvent) => void) | null = null;
+  let currentCaveId = '';
+
+  function stopRun(): void {
+    runner?.stop();
+    runner = null;
+    renderer?.dispose();
+    renderer = null;
+    if (keyHandler !== null) {
+      window.removeEventListener('keydown', keyHandler);
+      keyHandler = null;
+    }
+    if (upHandler !== null) {
+      window.removeEventListener('keyup', upHandler);
+      upHandler = null;
+    }
+  }
+
+  async function startCave(caveId: string): Promise<void> {
+    stopRun();
+    const playerName =
+      nameInput.value.trim() === '' ? DEFAULT_PLAYER_NAME : nameInput.value.trim();
+    currentCaveId = caveId;
+
+    let cave;
+    try {
+      cave = await getCave(caveId);
+    } catch (err) {
+      status.textContent = err instanceof ApiError ? err.message : 'cannot load the cave';
+      return;
+    }
+
+    menu.hidden = true;
+    game.hidden = false;
+    hud.hidden = false;
+    overlay.hidden = true;
+    status.textContent = '';
+
+    let session: GameSession;
+    try {
+      session = new GameSession(JSON.stringify(cave));
+    } catch {
+      status.textContent = 'the engine rejected the cave definition';
+      game.hidden = true;
+      hud.hidden = true;
+      menu.hidden = false;
+      return;
+    }
+
+    renderer = new CaveRenderer(canvasHost, cave);
+    runner = new GameRunner(session, {
+      tickMs: cave.physics.tickMs,
+      onTick: (result: TickResult) => {
+        if (renderer !== null) {
+          renderer.applyTick(result.snapshot, result.events);
+        }
+        const finished = result.snapshot.status !== 'Running' ? result.snapshot : null;
+        for (const cue of cuesFor(result.events, finished)) {
+          sfx.play(cue);
+        }
+        updateHud(hudRefs, result.snapshot, cave.physics.tickMs);
+      },
+      onEnd: (snapshot: CoreSnapshot) => {
+        void finishRun(snapshot, playerName);
+      },
+    });
+
+    keyHandler = (event: KeyboardEvent) => {
+      if (event.code === 'Escape') {
+        backToMenu();
+        return;
+      }
+      if (isGameKey(event.code)) {
+        event.preventDefault();
+        runner?.press(event.code, true);
+      }
+    };
+    upHandler = (event: KeyboardEvent) => {
+      if (isGameKey(event.code)) {
+        runner?.press(event.code, false);
+      }
+    };
+    window.addEventListener('keydown', keyHandler);
+    window.addEventListener('keyup', upHandler);
+
+    runner.start();
+  }
+
+  function backToMenu(): void {
+    stopRun();
+    game.hidden = true;
+    hud.hidden = true;
+    overlay.hidden = true;
+    menu.hidden = false;
+    status.textContent = '';
+  }
+
+  /// The run ended: completed runs are submitted for verification (the server
+  /// replays them); failures are simply reported — only verified completions
+  /// ever reach the leaderboard.
+  async function finishRun(snapshot: CoreSnapshot, playerName: string): Promise<void> {
+    const activeRunner = runner;
+    stopRun();
+
+    if (snapshot.status !== 'Completed' || activeRunner === null) {
+      overlay.hidden = false;
+      renderRunEnd(overlay, snapshot, null, null, null);
+      return;
+    }
+
+    const submission = {
+      caveId: currentCaveId,
+      playerName,
+      replay: { inputs: activeRunner.replay() },
+    };
+
+    let receipt: ScoreReceipt | null = null;
+    let leaderboard: LeaderboardEntry[] | null = null;
+    let submitError: string | null = null;
+    try {
+      receipt = await submitScore(submission);
+      const board = await getLeaderboard(receipt.caveId);
+      leaderboard = board.entries;
+    } catch (err) {
+      submitError = err instanceof ApiError ? err.message : 'the score could not be submitted';
+    }
+
+    overlay.hidden = false;
+    renderRunEnd(overlay, snapshot, receipt, leaderboard, submitError);
+  }
+
+  must<HTMLButtonElement>('quit').addEventListener('click', backToMenu);
+  must<HTMLButtonElement>('mute').addEventListener('click', (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    sfx.setMuted(!sfx.isMuted());
+    button.textContent = sfx.isMuted() ? 'unmute' : 'mute';
+  });
+}
+
+void main();

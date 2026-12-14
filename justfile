@@ -30,9 +30,9 @@ test-core:
 contract-lint:
     npx -y @redocly/cli@latest lint contracts/openapi.yaml
 
-# Build the WASM bridge into web/public/wasm (Phase 4; requires wasm-pack).
+# Build the WASM bridge into web/src/wasm (Phase 4; requires wasm-pack).
 wasm-build:
-    wasm-pack build crates/hogwash-wasm --target web --out-dir ../../web/public/wasm
+    wasm-pack build crates/hogwash-wasm --target web --out-dir ../../web/src/wasm
 
 # Run the API server locally (Phase 3).
 serve:

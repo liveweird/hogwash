@@ -47,9 +47,10 @@ compiled **twice from one source of truth**:
   `contracts/openapi.yaml`. `POST /api/v1/scores` accepts a **replay** (not a
   score), re-runs it through the core, and persists **only completed runs** —
   every leaderboard entry is a verified completion.
-- **`web/`** (Phase 4) is a vanilla-TypeScript + Three.js client: PBR materials,
+- **`web/`** is a vanilla-TypeScript + Three.js client: PBR materials,
   particle bursts, glowing amoeba shaders, smooth per-tick interpolation, and a
-  Web Audio retro SFX synthesizer.
+  Web Audio retro SFX synthesizer. It consumes the WASM bridge and the HTTP
+  API through typed clients that mirror the contract.
 
 ### Design principles
 
@@ -94,8 +95,8 @@ hogwash/
 │   │       ├── rng.rs             # RunRandom (deterministic in-run PRNG)
 │   │       ├── tile.rs            # Tile
 │   │       └── world.rs           # World state container
-│   ├── hogwash-wasm/              # wasm-bindgen bridge            (Phase 4)
-│   │   └── src/lib.rs
+│   ├── hogwash-wasm/              # wasm-bindgen bridge              (Phase 4 ✅)
+│   │   └── src/lib.rs             # GameSession: step / input / snapshot / events
 │   └── hogwash-api/               # Axum + SQLite backend          (Phase 3 ✅)
 │       ├── migrations/            # SQLx migrations (scores table)
 │       ├── src/
@@ -108,7 +109,21 @@ hogwash/
 │       │   ├── lib.rs             # AppState + router
 │       │   └── main.rs            # Server binary + env config
 │       └── tests/                 # api.rs (endpoints) + contract.rs (drift)
-└── web/                           # Three.js client + Vitest units + Playwright E2E (Phase 4)
+├── scripts/
+│   └── e2e-up.sh                  # API + Vite bring-up for Playwright
+└── web/                           # Three.js client                (Phase 4 ✅)
+    ├── src/
+    │   ├── api.ts                 # Typed API client (the contract)
+    │   ├── types.ts               # Contract + core wire types
+    │   ├── session.ts             # Run driver: tick loop, input, replay recording
+    │   ├── renderer.ts            # Three.js scene: PBR, particles, interpolation
+    │   ├── audio.ts               # Web Audio SFX synthesizer
+    │   ├── hud.ts                 # Menu / HUD / run-end DOM
+    │   ├── main.ts                # Client entry point
+    │   └── wasm/                  # wasm-pack output (gitignored; just wasm-build)
+    └── tests/
+        ├── unit/                  # Vitest (api, session, hud)
+        └── e2e/                   # Playwright smoke tests
 ```
 
 ---
@@ -120,7 +135,7 @@ hogwash/
 | **1** | Workspace architecture, `contracts/openapi.yaml`, core domain structs/enums, C64 generator primitive | ✅ done (v0.1.0) |
 | **2** | Pure Rust core: tick engine, BDCFF parser, C64 command decoder, replay runner + unit tests | ✅ done (v0.2.0) |
 | **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ✅ done (v0.3.0) |
-| **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ⏳ next |
+| **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ✅ done (v0.4.0) |
 
 Each phase is committed, tagged and released before the next begins.
 
@@ -128,11 +143,11 @@ Each phase is committed, tagged and released before the next begins.
 
 ## Getting started
 
-Requires a recent stable Rust toolchain. Node.js and `wasm-pack` are only needed
-for Phase 4.
+Requires a recent stable Rust toolchain; Node.js and `wasm-pack` for the web
+client.
 
 ```sh
-# Run the full Rust test suite (core unit tests + API integration tests).
+# Run the full Rust test suite (core unit + API integration + bridge tests).
 cargo test --workspace
 
 # Run just the deterministic core's tests.
@@ -141,16 +156,32 @@ cargo test -p hogwash-core
 # Format / lint (if a `justfile` runner is unavailable, use the cargo commands).
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
-
-# Run the API server (serves the caves/ catalog; SQLite at crates/hogwash-api/hogwash.db).
-cargo run -p hogwash-api
 ```
 
 A [`justfile`](./justfile) wraps these (`just --list` to see all targets).
 
+### Playing locally
+
+```sh
+just wasm-build   # 1. build the WASM bridge into web/src/wasm (needs wasm-pack)
+just serve        # 2. run the API server (caves/ catalog, SQLite leaderboard)
+just web-dev      # 3. run the Vite dev server — open http://127.0.0.1:5173
+```
+
 The API reads its configuration from the environment: `HOGWASH_CAVES_DIR`
 (default `caves/`), `HOGWASH_DATABASE_URL` (default
 `crates/hogwash-api/hogwash.db`) and `HOGWASH_BIND` (default `127.0.0.1:3000`).
+The database is created and migrated on first run.
+
+### Web tests
+
+```sh
+cd web
+npm install
+npm test          # Vitest unit tests (API client, run driver, HUD)
+npm run test:e2e  # Playwright E2E: real stack, real browser (scripts/e2e-up.sh
+                  # brings up the API with a fresh in-memory database + Vite)
+```
 
 ---
 

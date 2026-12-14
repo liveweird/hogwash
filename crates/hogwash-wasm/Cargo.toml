@@ -1,15 +1,24 @@
 [package]
 name = "hogwash-wasm"
-description = "Thin wasm-bindgen bridge exposing the hogwash-core GameSession (step tick, apply input, export snapshots / delta events) to the browser. Implemented in Phase 4."
+description = "Thin wasm-bindgen bridge exposing the hogwash-core GameSession (step tick, apply input, export snapshots / delta events) to the browser."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
+[lib]
+# cdylib: the wasm bundle wasm-pack produces; rlib: so `cargo test` can exercise
+# the bridge on the host.
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # The single source of truth: all physics, cave decoding and replay logic stay
 # in hogwash-core; this bridge only forwards calls across the WASM boundary.
 hogwash-core = { workspace = true }
-# Phase 4 adds: wasm-bindgen, js-sys, and the wasm-bindgen crate feature set.
+serde = { workspace = true }
+serde_json = "1"
+# The contract encodes C64 cave payloads as base64; the bridge decodes them.
+base64 = "0.22"
+wasm-bindgen = "0.2"
 
 [lints]
 workspace = true

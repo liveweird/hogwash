@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hogwash — Boulder Dash, re-carved in 3D</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar">
+        <h1>HOGWASH</h1>
+        <div id="hud" hidden>
+          <span class="hud-item">score <b id="hud-score">0</b></span>
+          <span class="hud-item">gems <b id="hud-gems">0 / 0</b></span>
+          <span class="hud-item">time <b id="hud-time">0:00</b></span>
+          <button id="mute" type="button">mute</button>
+          <button id="quit" type="button">quit</button>
+        </div>
+      </header>
+      <main>
+        <section id="menu">
+          <p class="tagline">
+            The 1984 classic, re-carved in deterministic 3D. Dig the gems, open the
+            exit, and send your run to the server for verification.
+          </p>
+          <label class="name-field">
+            miner name
+            <input id="player-name" type="text" maxlength="32" value="Rockford" />
+          </label>
+          <div id="cave-menu"></div>
+        </section>
+        <section id="game" hidden>
+          <div id="canvas-host"></div>
+          <div id="overlay" hidden></div>
+        </section>
+      </main>
+      <p id="status" role="status"></p>
+      <footer>
+        <p>
+          arrows / WASD move · Z / space action (dig, snap) · Esc quits —
+          every run is a replay the server re-runs before it counts.
+        </p>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

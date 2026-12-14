@@ -1,0 +1,158 @@
+// Unit tests for the run driver: input mapping, the tick loop, and the
+// replay recording the server verifies.
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  DEFAULT_TICK_MS,
+  GameRunner,
+  flagsFromHeld,
+  hasAnyFlag,
+  isGameKey,
+  type LogicSession,
+  type TickResult,
+} from '../../src/session';
+import type { CoreSnapshot } from '../../src/types';
+
+/// An in-memory stand-in for the WASM session: counts ticks, ends on demand.
+class FakeSession implements LogicSession {
+  readonly inputs: string[] = [];
+  private ticks = 0;
+  private running = true;
+
+  apply_input(input_json: string): void {
+    this.inputs.push(input_json);
+  }
+
+  step(): string {
+    this.ticks += 1;
+    return '[]';
+  }
+
+  snapshot(): string {
+    const snapshot: CoreSnapshot = {
+      tick: this.ticks,
+      grid: [],
+      player: { pos: { x: 0, y: 0 }, facing: 'Right' },
+      enemies: [],
+      amoeba: [],
+      gems_collected: 0,
+      quota: 0,
+      exit_open: false,
+      time_remaining_ticks: 100 - this.ticks,
+      score: this.ticks,
+      status: this.running ? 'Running' : 'Completed',
+    };
+    return JSON.stringify(snapshot);
+  }
+
+  tick(): number {
+    return this.ticks;
+  }
+
+  is_running(): boolean {
+    return this.running;
+  }
+
+  end(): void {
+    this.running = false;
+  }
+}
+
+describe('input mapping', () => {
+  it('maps arrows, WASD and the action keys', () => {
+    expect(flagsFromHeld(new Set(['ArrowRight']))).toEqual({ right: true });
+    expect(flagsFromHeld(new Set(['KeyW']))).toEqual({ up: true });
+    expect(flagsFromHeld(new Set(['KeyS']))).toEqual({ down: true });
+    expect(flagsFromHeld(new Set(['KeyA']))).toEqual({ left: true });
+    expect(flagsFromHeld(new Set(['KeyD']))).toEqual({ right: true });
+    expect(flagsFromHeld(new Set(['Space']))).toEqual({ action: true });
+    expect(flagsFromHeld(new Set(['KeyZ']))).toEqual({ action: true });
+  });
+
+  it('combines held keys and ignores unknown ones', () => {
+    const flags = flagsFromHeld(new Set(['ArrowRight', 'KeyZ', 'KeyQ']));
+    expect(flags).toEqual({ right: true, action: true });
+    expect(isGameKey('KeyQ')).toBe(false);
+    expect(isGameKey('ArrowUp')).toBe(true);
+  });
+
+  it('detects empty inputs', () => {
+    expect(hasAnyFlag({})).toBe(false);
+    expect(hasAnyFlag({ action: true })).toBe(true);
+  });
+});
+
+describe('GameRunner', () => {
+  it('defaults to the classic 150 ms tick', () => {
+    const runner = new GameRunner(new FakeSession());
+    expect(runner.tickDuration()).toBe(DEFAULT_TICK_MS);
+    expect(DEFAULT_TICK_MS).toBe(150);
+  });
+
+  it('applies the held input each tick and notifies the listeners', () => {
+    const session = new FakeSession();
+    const seen: TickResult[] = [];
+    const runner = new GameRunner(session, {
+      tickMs: 150,
+      onTick: (result) => seen.push(result),
+    });
+    runner.press('ArrowRight', true);
+    runner.tick();
+    runner.tick();
+
+    expect(session.inputs).toEqual(['{"right":true}', '{"right":true}']);
+    expect(seen).toHaveLength(2);
+    expect(seen[1]?.snapshot.tick).toBe(2);
+  });
+
+  it('records only non-empty inputs, in strictly increasing tick order', () => {
+    const session = new FakeSession();
+    const runner = new GameRunner(session, { tickMs: 150 });
+    runner.tick(); // tick 0: nothing held — not recorded.
+    runner.press('ArrowRight', true);
+    runner.tick(); // tick 1: right.
+    runner.tick(); // tick 2: right.
+    runner.press('ArrowRight', false);
+    runner.press('KeyZ', true);
+    runner.tick(); // tick 3: action.
+
+    const replay = runner.replay();
+    expect(replay.map((input) => input.tick)).toEqual([1, 2, 3]);
+    expect(replay[0]?.input).toEqual({ right: true });
+    expect(replay[2]?.input).toEqual({ action: true });
+    // Strictly increasing — the contract's replay requirement.
+    for (let i = 1; i < replay.length; i += 1) {
+      expect(replay[i]!.tick).toBeGreaterThan(replay[i - 1]!.tick);
+    }
+  });
+
+  it('fires onEnd once and stops ticking when the run ends', () => {
+    const session = new FakeSession();
+    const seen: { ended: CoreSnapshot | null; ticks: number } = { ended: null, ticks: 0 };
+    const runner = new GameRunner(session, {
+      tickMs: 150,
+      onTick: () => {
+        seen.ticks += 1;
+      },
+      onEnd: (snapshot) => {
+        seen.ended = snapshot;
+      },
+    });
+    session.end();
+    runner.tick();
+    runner.tick(); // The runner stopped itself after the first tick.
+
+    expect(seen.ended).not.toBeNull();
+    expect(seen.ended?.status).toBe('Completed');
+    expect(seen.ticks).toBe(1);
+  });
+
+  it('ignores presses of keys that do not drive the game', () => {
+    const session = new FakeSession();
+    const runner = new GameRunner(session, { tickMs: 150 });
+    runner.press('KeyQ', true);
+    runner.tick();
+    expect(session.inputs).toEqual(['{}']);
+  });
+});

@@ -13,23 +13,20 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 # Internal
-hogwash-core = { version = "0.3.0", path = "crates/hogwash-core" }
+hogwash-core = { version = "0.4.0", path = "crates/hogwash-core" }
 
 # Serialization for the shared domain types (a pure data format, not I/O).
 serde = { version = "1", features = ["derive"] }
 
-# Phase 4 (hogwash-wasm) dependencies are introduced when that crate is
-# implemented; they are deliberately absent until then so the workspace builds
-# with a minimal dependency surface:
-#   wasm-bindgen, js-sys, getrandom  -> hogwash-wasm (Phase 4)
-# Phase 3 (hogwash-api) dependencies live in its own Cargo.toml — only that
-# crate uses them.
+# Crate-specific dependencies (wasm-bindgen for hogwash-wasm, axum/sqlx/utoipa
+# for hogwash-api) live in their own Cargo.toml files — only those crates use
+# them, so the workspace keeps a minimal shared surface.
 
 [workspace.lints.rust]
 unsafe_code = "deny"
