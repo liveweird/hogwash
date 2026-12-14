@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hogwash API
-  version: 0.1.0
+  version: 0.3.0
   summary: Deterministic Boulder Dash re-creation — cave catalog and replay-verified leaderboards.
   description: |
     Hogwash is a modern 3D browser re-creation of the classic 1984 *Boulder Dash*
@@ -14,9 +14,11 @@ info:
     compiled twice: to WebAssembly for the browser (`hogwash-wasm`) and natively
     into this server (`hogwash-api`). A submitted run is a *replay* — an ordered
     list of per-tick inputs — not a score. `POST /api/v1/scores` re-runs the
-    replay through the same engine and only persists the score if the replayed
-    run reproduces the submitted result. That is why replays, not scores, are
-    the unit of submission.
+    replay through the same engine and **persists only completed runs**: a run
+    that reaches the open exit is verified and persisted; a run that does not
+    complete is rejected and never persisted. The leaderboard therefore holds
+    verified completions only. That is why replays, not scores, are the unit of
+    submission — the server computes the authoritative score itself.
 
     ## Naming
 
@@ -53,7 +55,8 @@ paths:
         - name: pack
           in: query
           required: false
-          description: Only return caves from this pack id.
+          description: Only return caves from this pack id. An unknown pack id
+            is rejected with `400`.
           schema:
             type: string
       responses:
@@ -99,12 +102,14 @@ paths:
       summary: Submit a completed run for verification.
       description: |
         Submits a **replay** (ordered per-tick inputs), not a score. The server
-        re-runs the replay through `hogwash-core` and verifies the resulting
-        score and completion status before persisting it to the leaderboard.
+        re-runs the replay through `hogwash-core` and computes the authoritative
+        result itself.
 
-        A well-formed replay that fails verification (score mismatch, run did
-        not complete, inputs out of range) is rejected with `422`; it is never
-        persisted. Only verified runs reach the leaderboard.
+        Only **completed runs** are persisted: the miner must reach the open
+        exit within the cave's time limit. A well-formed replay that fails
+        verification (the run did not complete, inputs out of increasing tick
+        order) is rejected with `422`; it is never persisted. Only verified
+        completions reach the leaderboard.
       requestBody:
         required: true
         content:
@@ -124,8 +129,10 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           description: |
-            The replay was well-formed but failed verification. `error.code`
-            is `replay_invalid`.
+            The replay was well-formed but failed verification: the run did not
+            complete (the miner did not reach the open exit), or its inputs are
+            not in strictly increasing tick order. `error.code` is
+            `replay_invalid`. The run is never persisted.
           content:
             application/json:
               schema:
@@ -468,7 +475,8 @@ components:
               description: |
                 The cave source. BDCFF is inline text; C64 raw cave bytes are
                 base64. The client decodes this with the WASM build of
-                `hogwash-core`.
+                `hogwash-core`. For `c64` caves the difficulty level is encoded
+                in the cave id suffix (`-level-1` to `-level-5`).
         physics:
           $ref: "#/components/schemas/PhysicsParams"
         palette:
@@ -558,7 +566,8 @@ components:
           example: 250
         completed:
           type: boolean
-          description: Whether the miner reached the open exit.
+          description: Whether the miner reached the open exit. Always `true`
+            on this endpoint — only completed runs are persisted.
           example: true
         gemsCollected:
           type: integer

@@ -45,7 +45,8 @@ compiled **twice from one source of truth**:
   logic stays in the core.
 - **`hogwash-api`** links the core natively and enforces
   `contracts/openapi.yaml`. `POST /api/v1/scores` accepts a **replay** (not a
-  score), re-runs it through the core, and only persists verified results.
+  score), re-runs it through the core, and persists **only completed runs** —
+  every leaderboard entry is a verified completion.
 - **`web/`** (Phase 4) is a vanilla-TypeScript + Three.js client: PBR materials,
   particle bursts, glowing amoeba shaders, smooth per-tick interpolation, and a
   Web Audio retro SFX synthesizer.
@@ -71,6 +72,7 @@ compiled **twice from one source of truth**:
 ```
 hogwash/
 ├── Cargo.toml                     # Cargo workspace (members: crates/*)
+├── caves/                         # Shipped cave catalog (*.bdcff, *.c64)
 ├── contracts/
 │   └── openapi.yaml               # Contract-first API — the source of truth
 ├── crates/
@@ -94,8 +96,18 @@ hogwash/
 │   │       └── world.rs           # World state container
 │   ├── hogwash-wasm/              # wasm-bindgen bridge            (Phase 4)
 │   │   └── src/lib.rs
-│   └── hogwash-api/               # Axum + SQLite backend          (Phase 3)
-│       └── src/lib.rs
+│   └── hogwash-api/               # Axum + SQLite backend          (Phase 3 ✅)
+│       ├── migrations/            # SQLx migrations (scores table)
+│       ├── src/
+│       │   ├── catalog.rs         # Cave catalog loaded from caves/ at startup
+│       │   ├── db.rs              # SQLite persistence (runtime queries)
+│       │   ├── dto.rs             # CamelCase wire format (ToSchema'd)
+│       │   ├── error.rs           # ApiError → contract error shape
+│       │   ├── handlers.rs        # The four HTTP handlers
+│       │   ├── openapi.rs         # Generated OpenAPI doc (drift-tested)
+│       │   ├── lib.rs             # AppState + router
+│       │   └── main.rs            # Server binary + env config
+│       └── tests/                 # api.rs (endpoints) + contract.rs (drift)
 └── web/                           # Three.js client + Vitest units + Playwright E2E (Phase 4)
 ```
 
@@ -107,8 +119,8 @@ hogwash/
 |-------|-------|--------|
 | **1** | Workspace architecture, `contracts/openapi.yaml`, core domain structs/enums, C64 generator primitive | ✅ done (v0.1.0) |
 | **2** | Pure Rust core: tick engine, BDCFF parser, C64 command decoder, replay runner + unit tests | ✅ done (v0.2.0) |
-| **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ⏳ next |
-| **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ⏳ |
+| **3** | Rust backend: Axum + SQLx/SQLite, OpenAPI enforcement, replay-verified leaderboards + integration tests | ✅ done (v0.3.0) |
+| **4** | WASM bridge + Three.js 3D client (PBR, particles, interpolation, Web Audio) + Playwright E2E | ⏳ next |
 
 Each phase is committed, tagged and released before the next begins.
 
@@ -117,10 +129,10 @@ Each phase is committed, tagged and released before the next begins.
 ## Getting started
 
 Requires a recent stable Rust toolchain. Node.js and `wasm-pack` are only needed
-from Phase 3/4.
+for Phase 4.
 
 ```sh
-# Run the full Rust test suite (unit tests today).
+# Run the full Rust test suite (core unit tests + API integration tests).
 cargo test --workspace
 
 # Run just the deterministic core's tests.
@@ -129,9 +141,16 @@ cargo test -p hogwash-core
 # Format / lint (if a `justfile` runner is unavailable, use the cargo commands).
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
+
+# Run the API server (serves the caves/ catalog; SQLite at crates/hogwash-api/hogwash.db).
+cargo run -p hogwash-api
 ```
 
 A [`justfile`](./justfile) wraps these (`just --list` to see all targets).
+
+The API reads its configuration from the environment: `HOGWASH_CAVES_DIR`
+(default `caves/`), `HOGWASH_DATABASE_URL` (default
+`crates/hogwash-api/hogwash.db`) and `HOGWASH_BIND` (default `127.0.0.1:3000`).
 
 ---
 

@@ -1,6 +1,6 @@
 [package]
 name = "hogwash-api"
-description = "Axum + SQLite (SQLx) HTTP API enforcing contracts/openapi.yaml: cave catalog, full cave definitions, and server-side replay-verified leaderboards. Implemented in Phase 3."
+description = "Axum + SQLite (SQLx) HTTP API enforcing contracts/openapi.yaml: cave catalog, full cave definitions, and server-side replay-verified leaderboards."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,29 @@ license.workspace = true
 # The server links the deterministic core natively so replay verification runs
 # the exact same physics as the browser WASM build.
 hogwash-core = { workspace = true }
-# Phase 3 adds: axum, tokio, sqlx (sqlite), and utoipa / OpenAPI validation.
+serde = { workspace = true }
+serde_json = "1"
+
+# HTTP server.
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+
+# Persistence.
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate"] }
+
+# Wire-format helpers.
+uuid = { version = "1", features = ["v4", "serde", "rng"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+base64 = "0.22"
+
+# OpenAPI: the generated spec is drift-tested against contracts/openapi.yaml.
+utoipa = { version = "6", features = ["uuid", "chrono"] }
+
+[dev-dependencies]
+# Integration tests drive the router in-process (no listening socket).
+tower = { version = "0.5", features = ["util"] }
+# The contract-drift test reads contracts/openapi.yaml.
+serde_yaml = "0.9"
 
 [lints]
 workspace = true

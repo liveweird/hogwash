@@ -31,7 +31,7 @@ contract-lint:
     npx -y @redocly/cli@latest lint contracts/openapi.yaml
 
 # Build the WASM bridge into web/public/wasm (Phase 4; requires wasm-pack).
-wasm build:
+wasm-build:
     wasm-pack build crates/hogwash-wasm --target web --out-dir ../../web/public/wasm
 
 # Run the API server locally (Phase 3).
@@ -39,7 +39,7 @@ serve:
     cargo run -p hogwash-api
 
 # Start the Vite dev server for the web client (Phase 4).
-web dev:
+web-dev:
     cd web && npm run dev
 
 # Run the Playwright E2E smoke tests (Phase 4).

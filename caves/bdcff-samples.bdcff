@@ -1,0 +1,31 @@
+[BDCFF]
+Version=0.32
+[game]
+[cave]
+Size=6 4
+DiamondsRequired=1
+CaveTime=100
+DiamondValue=10 15
+Name=Sample Cave
+[map]
+WWWWWW
+WPd.XW
+W....W
+WWWWWW
+[/map]
+[/cave]
+[cave]
+Size=6 4
+DiamondsRequired=2
+CaveTime=100
+DiamondValue=10 15
+Name=Vault
+[map]
+WWWWWW
+WPd..W
+Wd..XW
+WWWWWW
+[/map]
+[/cave]
+[/game]
+[/BDCFF]
