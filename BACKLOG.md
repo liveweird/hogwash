@@ -14,7 +14,7 @@ hidden engine state — the generator phase and the magic-wall activation — so
 can tell genuinely different futures apart (the amoeba caves are no longer structurally
 blocked).
 
-- [new] **Planning beyond the greedy beam.** The remaining caves' winning strategies —
+- [next] **Planning beyond the greedy beam.** The remaining caves' winning strategies —
   firefly-maze navigation, amoeba guidance, boulder-on-butterfly conversion — exceed the
   greedy beam's planning ability. Extend the solver's search (or its heuristics) until the
   ten unproven caves can be pinned by verified completion replays like the other six.
