@@ -150,6 +150,22 @@ export interface LeaderboardResponse {
   entries: LeaderboardEntry[];
 }
 
+export interface HighScoreEntry {
+  rank: number;
+  scoreId: string;
+  caveId: string;
+  /** The cave's display name; the cave id when the cave is gone. */
+  caveName: string;
+  playerName: string;
+  score: number;
+  gemsCollected: number;
+  submittedAt: string;
+}
+
+export interface HighScoresResponse {
+  entries: HighScoreEntry[];
+}
+
 export type ErrorCode = 'bad_request' | 'not_found' | 'replay_invalid' | 'internal';
 
 export interface ApiErrorDetail {

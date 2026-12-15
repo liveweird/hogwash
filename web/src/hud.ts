@@ -1,10 +1,12 @@
-// The DOM layer: the cave menu, the in-run HUD, and the run-end overlay.
-// Kept deliberately thin — the renderer owns the 3D view, this owns the text.
+// The DOM layer: the cave menu, the in-run HUD, the high score board, and the
+// run-end overlay. Kept deliberately thin — the renderer owns the 3D view,
+// this owns the text.
 
 import type { ProgressMap } from './progress';
 import type {
   CaveListResponse,
   CoreSnapshot,
+  HighScoreEntry,
   LeaderboardEntry,
   ScoreReceipt,
 } from './types';
@@ -79,6 +81,60 @@ export function renderCaveMenu(
   }
 }
 
+/// Renders the global high score board — the arcade wall of fame: the top
+/// verified completions across every cave. The row whose score id matches
+/// `highlightScoreId` (the run that just ended, when this is the overlay) is
+/// marked as the player's own.
+export function renderHighScores(
+  host: HTMLElement,
+  entries: HighScoreEntry[],
+  highlightScoreId: string | null = null,
+): void {
+  host.replaceChildren();
+
+  const heading = document.createElement('h2');
+  heading.className = 'high-scores-heading';
+  heading.textContent = 'HIGH SCORES';
+  host.append(heading);
+
+  if (entries.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'high-scores-empty';
+    empty.textContent = 'No verified runs yet — the board awaits its first completion.';
+    host.append(empty);
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'high-scores';
+  const head = table.createTHead().insertRow();
+  for (const label of ['Rank', 'Miner', 'Cave', 'Score']) {
+    const cell = document.createElement('th');
+    cell.textContent = label;
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  for (const entry of entries) {
+    const row = body.insertRow();
+    const isYou = highlightScoreId !== null && entry.scoreId === highlightScoreId;
+    if (isYou) {
+      row.classList.add('you');
+    }
+    row.insertCell().textContent = entry.rank.toString();
+    const miner = row.insertCell();
+    miner.textContent = entry.playerName;
+    if (isYou) {
+      const you = document.createElement('span');
+      you.className = 'you-tag';
+      you.textContent = ' (you)';
+      miner.append(you);
+    }
+    row.insertCell().textContent = entry.caveName;
+    row.insertCell().textContent = entry.score.toString();
+  }
+  host.append(table);
+}
+
 /// Updates the in-run HUD from a snapshot.
 export function updateHud(refs: HudRefs, snapshot: CoreSnapshot, tickMs: number): void {
   refs.score.textContent = snapshot.score.toString();
@@ -87,12 +143,14 @@ export function updateHud(refs: HudRefs, snapshot: CoreSnapshot, tickMs: number)
 }
 
 /// Renders the run-end overlay: the outcome, the verified receipt (when the
-/// run completed and the server accepted it), and the leaderboard.
+/// run completed and the server accepted it), the per-cave leaderboard, and
+/// the global high score board with the just-submitted run highlighted.
 export function renderRunEnd(
   host: HTMLElement,
   snapshot: CoreSnapshot,
   receipt: ScoreReceipt | null,
   leaderboard: LeaderboardEntry[] | null,
+  highScores: HighScoreEntry[] | null,
   submitError: string | null,
 ): void {
   host.replaceChildren();
@@ -141,5 +199,14 @@ export function renderRunEnd(
       row.insertCell().textContent = entry.gemsCollected.toString();
     }
     host.append(table);
+  }
+
+  // The arcade wall of fame closes the overlay: the global board, with the
+  // run that just ended (when the server verified it) marked as the player's.
+  if (highScores !== null) {
+    const board = document.createElement('div');
+    board.className = 'high-scores-board';
+    renderHighScores(board, highScores, receipt?.scoreId ?? null);
+    host.append(board);
   }
 }

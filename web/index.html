@@ -26,9 +26,17 @@
             exit, and send your run to the server for verification.
           </p>
           <label class="name-field">
-            miner name
-            <input id="player-name" type="text" maxlength="32" value="Rockford" />
+            initials
+            <input
+              id="player-name"
+              type="text"
+              maxlength="3"
+              value="ROC"
+              spellcheck="false"
+              autocomplete="off"
+            />
           </label>
+          <section id="high-scores" hidden></section>
           <div id="cave-menu"></div>
         </section>
         <section id="game" hidden>

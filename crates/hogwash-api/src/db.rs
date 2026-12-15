@@ -86,6 +86,26 @@ pub async fn top_scores(
     Ok(rows.iter().map(score_from_row).collect())
 }
 
+/// The top `limit` scores across every cave, best first (earliest submission
+/// breaks ties) — the global high score board.
+///
+/// # Errors
+///
+/// Returns [`sqlx::Error`] when the query fails.
+pub async fn top_scores_global(
+    pool: &SqlitePool,
+    limit: i64,
+) -> Result<Vec<ScoreRow>, sqlx::Error> {
+    let rows = sqlx::query(
+        "SELECT id, cave_id, player_name, score, completed, gems_collected, ticks_used, time_remaining_ticks, submitted_at \
+         FROM scores ORDER BY score DESC, submitted_at ASC LIMIT ?",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.iter().map(score_from_row).collect())
+}
+
 /// Maps a query row onto a [`ScoreRow`].
 fn score_from_row(row: &sqlx::sqlite::SqliteRow) -> ScoreRow {
     ScoreRow {

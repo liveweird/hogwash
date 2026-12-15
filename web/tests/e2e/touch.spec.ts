@@ -15,7 +15,7 @@ test('touch controls appear and play a run', async ({ page }) => {
   const right = page.locator('#touch button[data-code="ArrowRight"]');
   await right.dispatchEvent('pointerdown');
   // The sample cave completes in three ticks (~450 ms) of held right.
-  await expect(page.locator('#overlay h2')).toHaveText('Cave completed!', {
+  await expect(page.locator('#overlay h2.win')).toHaveText('Cave completed!', {
     timeout: 10_000,
   });
   await right.dispatchEvent('pointerup');
@@ -30,6 +30,6 @@ test('the abort button self-destructs the run', async ({ page }) => {
   // miner detonates and the run-end overlay reports the failure.
   const abort = page.locator('#touch-abort');
   await abort.dispatchEvent('pointerdown');
-  await expect(page.locator('#overlay h2')).toHaveText('Run failed');
+  await expect(page.locator('#overlay h2.lose')).toHaveText('Run failed');
   await abort.dispatchEvent('pointerup');
 });

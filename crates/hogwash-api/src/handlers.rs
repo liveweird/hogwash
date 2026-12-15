@@ -1,4 +1,4 @@
-//! The four HTTP handlers of `contracts/openapi.yaml`.
+//! The five HTTP handlers of `contracts/openapi.yaml`.
 //!
 //! Each handler is the API layer's projection of the core domain: it validates
 //! the request, calls into [`hogwash_core`], and maps the result (or the
@@ -20,8 +20,9 @@ use crate::{
     db,
     dto::{
         AmoebaParams, Cave, CaveListResponse, CavePack, CaveSourceInfo, CaveSummary, Chance,
-        Difficulty, InputFlags, LeaderboardEntry, LeaderboardResponse, PaletteHints, PhysicsParams,
-        Replay, ScoreReceipt, ScoreSubmission, ScoringParams,
+        Difficulty, HighScoreEntry, HighScoresResponse, InputFlags, LeaderboardEntry,
+        LeaderboardResponse, PaletteHints, PhysicsParams, Replay, ScoreReceipt, ScoreSubmission,
+        ScoringParams,
     },
     error::ApiError,
     AppState,
@@ -193,6 +194,59 @@ pub async fn submit_score(State(state): State<AppState>, request: Request) -> Re
     (StatusCode::CREATED, Json(receipt)).into_response()
 }
 
+/// `GET /api/v1/scores` — the global high score board.
+#[utoipa::path(
+    get,
+    path = "/api/v1/scores",
+    tag = "scores",
+    operation_id = "getHighScores",
+    params((
+        "limit" = Option<u32>, Query,
+        description = "Maximum number of entries to return (1-100).",
+    )),
+    responses(
+        (status = 200, description = "The global high score board.", body = crate::dto::HighScoresResponse),
+        (status = 400, description = "The request was malformed or a parameter was invalid.", body = crate::dto::ApiErrorBody),
+        (status = 500, description = "Unexpected server error.", body = crate::dto::ApiErrorBody),
+    ),
+)]
+pub async fn get_high_scores(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Json<HighScoresResponse>, ApiError> {
+    let limit = limit_from(&query)?;
+    let rows = db::top_scores_global(&state.db, limit)
+        .await
+        .map_err(|err| {
+            eprintln!("hogwash-api: high score query failed: {err}");
+            ApiError::Internal("failed to read the high score board".into())
+        })?;
+    let entries = rows
+        .into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            // A score that outlived its cave still names itself: the cave id
+            // is the honest fallback.
+            let cave_name = state
+                .catalog
+                .get(&row.cave_id)
+                .map(|entry| entry.definition.meta.name.clone())
+                .unwrap_or_else(|| row.cave_id.clone());
+            HighScoreEntry {
+                rank: (index + 1) as u32,
+                score_id: Uuid::parse_str(&row.id).unwrap_or_default(),
+                cave_id: row.cave_id,
+                cave_name,
+                player_name: row.player_name,
+                score: row.score,
+                gems_collected: row.gems_collected,
+                submitted_at: parse_timestamp(&row.submitted_at),
+            }
+        })
+        .collect();
+    Ok(Json(HighScoresResponse { entries }))
+}
+
 /// `GET /api/v1/scores/{caveId}` — top verified leaderboard entries.
 #[utoipa::path(
     get,
@@ -221,21 +275,7 @@ pub async fn get_leaderboard(
     Path(cave_id): Path<String>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Json<LeaderboardResponse>, ApiError> {
-    // Validate the limit parameter (1-100, default 10).
-    let limit = match query.get("limit") {
-        Some(raw) => {
-            let parsed = raw.parse::<i64>().map_err(|_| {
-                ApiError::BadRequest(format!("limit must be an integer, got {raw:?}"))
-            })?;
-            if !(1..=100).contains(&parsed) {
-                return Err(ApiError::BadRequest(format!(
-                    "limit must be 1-100, got {parsed}"
-                )));
-            }
-            parsed
-        }
-        None => 10,
-    };
+    let limit = limit_from(&query)?;
     validate_cave_id(&cave_id)?;
     if state.catalog.get(&cave_id).is_none() {
         return Err(ApiError::NotFound(format!("cave not found: {cave_id}")));
@@ -262,6 +302,25 @@ pub async fn get_leaderboard(
 }
 
 // ------------------------------------------------------------- validation --
+
+/// The `limit` query parameter both board endpoints share: 1-100, default 10
+/// (the contract's bounds).
+fn limit_from(query: &HashMap<String, String>) -> Result<i64, ApiError> {
+    match query.get("limit") {
+        Some(raw) => {
+            let parsed = raw.parse::<i64>().map_err(|_| {
+                ApiError::BadRequest(format!("limit must be an integer, got {raw:?}"))
+            })?;
+            if !(1..=100).contains(&parsed) {
+                return Err(ApiError::BadRequest(format!(
+                    "limit must be 1-100, got {parsed}"
+                )));
+            }
+            Ok(parsed)
+        }
+        None => Ok(10),
+    }
+}
 
 /// The cave id must be 1-128 characters (the contract's `CaveId` parameter).
 fn validate_cave_id(cave_id: &str) -> Result<(), ApiError> {

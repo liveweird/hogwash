@@ -8,6 +8,7 @@ import type {
   Cave,
   CaveListResponse,
   ErrorCode,
+  HighScoresResponse,
   LeaderboardResponse,
   ScoreReceipt,
   ScoreSubmission,
@@ -64,6 +65,12 @@ export function submitScore(submission: ScoreSubmission): Promise<ScoreReceipt> 
     method: 'POST',
     body: JSON.stringify(submission),
   });
+}
+
+/// `GET /api/v1/scores` — the global high score board: the top verified
+/// completions across every cave.
+export function getHighScores(limit = 10): Promise<HighScoresResponse> {
+  return request<HighScoresResponse>(`/scores?limit=${limit}`);
 }
 
 /// `GET /api/v1/scores/{caveId}` — the top verified leaderboard entries.

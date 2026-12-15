@@ -4,10 +4,16 @@
 
 import init, { GameSession } from './wasm/hogwash_wasm.js';
 
-import { ApiError, getCave, getLeaderboard, listCaves, submitScore } from './api';
+import { ApiError, getCave, getHighScores, getLeaderboard, listCaves, submitScore } from './api';
 import { loadAtlas, type Atlas } from './atlas';
 import { Sfx, type SfxName } from './audio';
-import { renderCaveMenu, renderRunEnd, updateHud, type HudRefs } from './hud';
+import {
+  renderCaveMenu,
+  renderHighScores,
+  renderRunEnd,
+  updateHud,
+  type HudRefs,
+} from './hud';
 import { loadProgress, recordVerifiedRun, storeProgress, type ProgressMap } from './progress';
 import { CaveRenderer } from './renderer';
 import { GameRunner, isGameKey, type TickResult } from './session';
@@ -15,12 +21,23 @@ import type {
   CaveListResponse,
   CoreDeltaEvent,
   CoreSnapshot,
+  HighScoreEntry,
   LeaderboardEntry,
   ScoreReceipt,
 } from './types';
 
-/// The miner name used when the menu's input is left empty.
-const DEFAULT_PLAYER_NAME = 'Rockford';
+/// The miner initials used when the menu's input is left empty.
+const DEFAULT_PLAYER_NAME = 'ROC';
+
+/// Cleans the initials input to the classic arcade form: up to three A–Z
+/// characters, uppercased. An empty result is allowed while typing — the
+/// caller decides what an empty name means.
+function sanitizeInitials(value: string): string {
+  return value
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, 3);
+}
 
 /// Grabs a required element by id.
 function must<T extends HTMLElement>(id: string): T {
@@ -72,7 +89,15 @@ async function main(): Promise<void> {
   const canvasHost = must<HTMLElement>('canvas-host');
   const overlay = must<HTMLElement>('overlay');
   const caveMenu = must<HTMLElement>('cave-menu');
+  const highScores = must<HTMLElement>('high-scores');
   const nameInput = must<HTMLInputElement>('player-name');
+  // The initials input keeps itself classic as you type: A–Z, three letters.
+  nameInput.addEventListener('input', () => {
+    const cleaned = sanitizeInitials(nameInput.value);
+    if (cleaned !== nameInput.value) {
+      nameInput.value = cleaned;
+    }
+  });
   const touch = must<HTMLElement>('touch');
   const hudPaused = must<HTMLElement>('hud-paused');
   const hudRefs: HudRefs = {
@@ -149,7 +174,9 @@ async function main(): Promise<void> {
   }
 
   /// Shows the cave menu, rendering it fresh from the catalog and the current
-  /// progression — so badges reflect any run just finished.
+  /// progression — so badges reflect any run just finished. The high score
+  /// board loads alongside: a failure there is a nicety lost, never a menu
+  /// that refuses to appear.
   function showMenu(): void {
     if (catalog !== null) {
       renderCaveMenu(caveMenu, catalog, progress, (caveId) => {
@@ -157,6 +184,18 @@ async function main(): Promise<void> {
       });
     }
     menu.hidden = false;
+    void loadHighScores();
+  }
+
+  /// Fetches the global high score board and renders it into the menu.
+  async function loadHighScores(): Promise<void> {
+    try {
+      const board = await getHighScores();
+      renderHighScores(highScores, board.entries);
+      highScores.hidden = false;
+    } catch {
+      // The board stays as it was; the catalog above is what matters.
+    }
   }
 
   // Menu navigation: the arrow keys walk the cave buttons (wrapping), so the
@@ -210,8 +249,9 @@ async function main(): Promise<void> {
 
   async function startCave(caveId: string): Promise<void> {
     stopRun();
-    const playerName =
-      nameInput.value.trim() === '' ? DEFAULT_PLAYER_NAME : nameInput.value.trim();
+    // The initials input is cleaned as you type; cleaning again here keeps a
+    // programmatically-set value from slipping through un-sanitised.
+    const playerName = sanitizeInitials(nameInput.value) || DEFAULT_PLAYER_NAME;
     currentCaveId = caveId;
 
     let cave;
@@ -321,7 +361,7 @@ async function main(): Promise<void> {
 
     if (snapshot.status !== 'Completed' || activeRunner === null) {
       overlay.hidden = false;
-      renderRunEnd(overlay, snapshot, null, null, null);
+      renderRunEnd(overlay, snapshot, null, null, null, null);
       return;
     }
 
@@ -346,8 +386,19 @@ async function main(): Promise<void> {
       submitError = err instanceof ApiError ? err.message : 'the score could not be submitted';
     }
 
+    // The high score board is a separate fetch: a board that fails to load
+    // must never misreport a submission the server already verified.
+    let highScoresBoard: HighScoreEntry[] | null = null;
+    if (receipt !== null) {
+      try {
+        highScoresBoard = (await getHighScores()).entries;
+      } catch {
+        // The overlay simply shows no board.
+      }
+    }
+
     overlay.hidden = false;
-    renderRunEnd(overlay, snapshot, receipt, leaderboard, submitError);
+    renderRunEnd(overlay, snapshot, receipt, leaderboard, highScoresBoard, submitError);
   }
 
   must<HTMLButtonElement>('quit').addEventListener('click', backToMenu);

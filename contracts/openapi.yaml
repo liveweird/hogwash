@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hogwash API
-  version: 0.3.0
+  version: 0.4.0
   summary: Deterministic Boulder Dash re-creation — cave catalog and replay-verified leaderboards.
   description: |
     Hogwash is a modern 3D browser re-creation of the classic 1984 *Boulder Dash*
@@ -96,6 +96,37 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /api/v1/scores:
+    get:
+      tags: [scores]
+      operationId: getHighScores
+      summary: Retrieve the global high score board.
+      description: |
+        The top verified completions across **every cave**, best first — the
+        arcade high score list. Every entry is a replay-verified completion
+        (the same verified rows the per-cave leaderboard reads); `caveName`
+        names the cave each run was played on, and `scoreId` lets the client
+        highlight the row of the run that just ended.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of entries to return (1-100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        "200":
+          description: The global high score board.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HighScoresResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags: [scores]
       operationId: submitScore
@@ -625,6 +656,61 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LeaderboardEntry"
+
+    HighScoresResponse:
+      type: object
+      description: The global high score board — the arcade list of top verified
+        completions across every cave.
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/HighScoreEntry"
+
+    HighScoreEntry:
+      type: object
+      description: One verified completion on the global high score board.
+      required:
+        - rank
+        - scoreId
+        - caveId
+        - caveName
+        - playerName
+        - score
+        - gemsCollected
+        - submittedAt
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+          example: 1
+        scoreId:
+          type: string
+          format: uuid
+          description: The score's id — the client highlights the row of the run
+            that just ended with it.
+        caveId:
+          type: string
+          example: c64-cave-a
+        caveName:
+          type: string
+          description: The cave's display name; the cave id when the cave is gone.
+          example: Cave A
+        playerName:
+          type: string
+          example: ROC
+        score:
+          type: integer
+          minimum: 0
+          example: 250
+        gemsCollected:
+          type: integer
+          minimum: 0
+          example: 12
+        submittedAt:
+          type: string
+          format: date-time
 
     # ------------------------------------------------------------------ errors
     ErrorCode:

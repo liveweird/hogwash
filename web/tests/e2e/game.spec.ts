@@ -23,18 +23,29 @@ test('a completed run is verified by the server and reaches the leaderboard', as
   page,
 }) => {
   await page.goto('/');
-  await page.fill('#player-name', 'E2E Miner');
+  await page.fill('#player-name', 'ABC');
   await startCave(page, 'bdcff-sample-cave');
 
   // Hold right: the sample cave's diamond sits on solid ground, so however
   // many ticks elapse first, holding right collects it and walks to the open
   // exit. The client submits the recorded replay; the server re-runs it.
   await page.keyboard.down('ArrowRight');
-  await expect(page.locator('#overlay h2')).toHaveText('Cave completed!');
+  await expect(page.locator('#overlay h2.win')).toHaveText('Cave completed!');
   await page.keyboard.up('ArrowRight');
 
   await expect(page.locator('#overlay .verified')).toContainText('Verified by the server');
-  await expect(page.locator('.leaderboard td', { hasText: 'E2E Miner' })).toBeVisible();
+  await expect(page.locator('.leaderboard td', { hasText: 'ABC' })).toBeVisible();
+  // The global high score board closes the overlay, with the run that just
+  // ended highlighted as the player's own.
+  await expect(page.locator('#overlay .high-scores tr.you')).toContainText('ABC');
+});
+
+test('the menu greets with the global high score board', async ({ page }) => {
+  await page.goto('/');
+  // The board loads with the menu. A fresh database leaves it empty — the
+  // heading and the promise are what greet the player.
+  await expect(page.locator('#high-scores')).toBeVisible();
+  await expect(page.locator('#high-scores .high-scores-heading')).toHaveText('HIGH SCORES');
 });
 
 test('P pauses and resumes the run', async ({ page }) => {
@@ -63,7 +74,7 @@ test('Backspace self-destructs the run', async ({ page }) => {
   // reports the failure and nothing is submitted — only verified
   // completions ever reach the leaderboard.
   await page.keyboard.down('Backspace');
-  await expect(page.locator('#overlay h2')).toHaveText('Run failed');
+  await expect(page.locator('#overlay h2.lose')).toHaveText('Run failed');
   await page.keyboard.up('Backspace');
 });
 
@@ -74,7 +85,7 @@ test('a verified completion badges the cave in the menu', async ({ page }) => {
   // Complete and verify a run, then quit: the menu re-renders and the cave
   // now carries its server-verified best score.
   await page.keyboard.down('ArrowRight');
-  await expect(page.locator('#overlay h2')).toHaveText('Cave completed!');
+  await expect(page.locator('#overlay h2.win')).toHaveText('Cave completed!');
   await page.keyboard.up('ArrowRight');
   await page.locator('#quit').click();
 

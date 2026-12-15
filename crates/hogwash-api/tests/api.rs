@@ -657,14 +657,19 @@ async fn rejects_wrong_content_type() {
 
 // -------------------------------------------------- GET /scores/{caveId} --
 
-/// Seeds the database with one score per player.
+/// Seeds the database with one score per player on the sample cave.
 async fn seed(pool: &sqlx::sqlite::SqlitePool, players: &[(&str, u32)]) {
+    seed_cave(pool, SAMPLE_CAVE, players).await;
+}
+
+/// Seeds the database with one score per player on one cave.
+async fn seed_cave(pool: &sqlx::sqlite::SqlitePool, cave_id: &str, players: &[(&str, u32)]) {
     for (player, score) in players {
         db::insert_score(
             pool,
             &ScoreRow {
                 id: Uuid::new_v4().to_string(),
-                cave_id: SAMPLE_CAVE.to_string(),
+                cave_id: cave_id.to_string(),
                 player_name: (*player).to_string(),
                 score: *score,
                 completed: true,
@@ -728,4 +733,74 @@ async fn leaderboard_unknown_cave_is_not_found() {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let body = json_of(response).await;
     assert_eq!(body["error"]["code"], "not_found");
+}
+
+// ------------------------------------------------------- GET /scores (global) --
+
+#[tokio::test]
+async fn high_scores_lists_the_global_board() {
+    // Scores on two caves: the board spans the whole catalog, best first.
+    let pool = fresh_pool().await;
+    seed(&pool, &[("Low", 10), ("High", 999)]).await;
+    seed_cave(&pool, C64_CAVE, &[("C64 Miner", 500)]).await;
+    let mut app = app_with_pool(pool).await;
+    let board = json_of(send(&mut app, get("/api/v1/scores")).await).await;
+    let entries = board["entries"].as_array().expect("entries");
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[0]["rank"], 1);
+    assert_eq!(entries[0]["playerName"], "High");
+    assert_eq!(entries[0]["score"], 999);
+    assert_eq!(entries[0]["caveId"], SAMPLE_CAVE);
+    assert_eq!(entries[0]["caveName"], "Sample Cave");
+    assert!(
+        Uuid::parse_str(entries[0]["scoreId"].as_str().expect("scoreId")).is_ok(),
+        "the board carries the score ids so the client can highlight its own row"
+    );
+    assert_eq!(entries[1]["playerName"], "C64 Miner");
+    assert_eq!(entries[1]["caveName"], "Cave A level 1");
+    assert_eq!(entries[2]["playerName"], "Low");
+    assert_eq!(entries[2]["rank"], 3);
+}
+
+#[tokio::test]
+async fn high_scores_respects_limit() {
+    let pool = fresh_pool().await;
+    let players: Vec<(String, u32)> = (0..12).map(|i| (format!("P{i}"), i)).collect();
+    let refs: Vec<(&str, u32)> = players.iter().map(|(p, s)| (p.as_str(), *s)).collect();
+    seed(&pool, &refs).await;
+    let mut app = app_with_pool(pool).await;
+    // The default limit is 10.
+    let board = json_of(send(&mut app, get("/api/v1/scores")).await).await;
+    assert_eq!(board["entries"].as_array().expect("entries").len(), 10);
+    // An explicit limit.
+    let board = json_of(send(&mut app, get("/api/v1/scores?limit=3")).await).await;
+    assert_eq!(board["entries"].as_array().expect("entries").len(), 3);
+    // Out-of-range and malformed limits are bad requests.
+    for bad in ["0", "101", "abc", "-5"] {
+        let response = send(&mut app, get(&format!("/api/v1/scores?limit={bad}"))).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "limit={bad}");
+    }
+}
+
+#[tokio::test]
+async fn high_scores_on_an_empty_database_is_an_empty_board() {
+    let mut app = app().await;
+    let response = send(&mut app, get("/api/v1/scores")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_of(response).await;
+    assert_eq!(body["entries"].as_array().expect("entries").len(), 0);
+}
+
+#[tokio::test]
+async fn a_high_score_outliving_its_cave_names_itself() {
+    // A persisted score whose cave is no longer in the catalog still serves:
+    // the cave id is the honest fallback for the name.
+    let pool = fresh_pool().await;
+    seed_cave(&pool, "gone-cave", &[("Ghost", 42)]).await;
+    let mut app = app_with_pool(pool).await;
+    let board = json_of(send(&mut app, get("/api/v1/scores")).await).await;
+    let entries = board["entries"].as_array().expect("entries");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["caveId"], "gone-cave");
+    assert_eq!(entries[0]["caveName"], "gone-cave");
 }

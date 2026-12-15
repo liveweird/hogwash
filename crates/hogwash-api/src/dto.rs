@@ -320,6 +320,37 @@ pub struct LeaderboardEntry {
     pub submitted_at: chrono::DateTime<chrono::Utc>,
 }
 
+/// `GET /api/v1/scores` response — the global high score board.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HighScoresResponse {
+    /// The verified entries, best first, across every cave.
+    pub entries: Vec<HighScoreEntry>,
+}
+
+/// One verified completion on the global high score board.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HighScoreEntry {
+    /// 1-based rank.
+    pub rank: u32,
+    /// The score's id — the client highlights the row of the run that just
+    /// ended with it.
+    pub score_id: uuid::Uuid,
+    /// The cave the run was played on.
+    pub cave_id: String,
+    /// The cave's display name; the cave id when the cave is gone.
+    pub cave_name: String,
+    /// The miner's name (arcade initials on the client).
+    pub player_name: String,
+    /// The authoritative score.
+    pub score: u32,
+    /// Diamonds collected.
+    pub gems_collected: u16,
+    /// When the score was submitted (RFC 3339).
+    pub submitted_at: chrono::DateTime<chrono::Utc>,
+}
+
 // -------------------------------------------------------------------- errors
 
 /// A stable machine-readable error code.

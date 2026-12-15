@@ -13,7 +13,7 @@ use crate::{dto, handlers};
 #[openapi(
     info(
         title = "Hogwash API",
-        version = "0.3.0",
+        version = "0.4.0",
         description = "Deterministic Boulder Dash re-creation \u{2014} cave catalog and replay-verified leaderboards.",
         license(name = "MIT OR Apache-2.0"),
     ),
@@ -29,6 +29,7 @@ use crate::{dto, handlers};
         handlers::list_caves,
         handlers::get_cave,
         handlers::submit_score,
+        handlers::get_high_scores,
         handlers::get_leaderboard,
     ),
     components(schemas(
@@ -52,6 +53,8 @@ use crate::{dto, handlers};
         dto::ScoreReceipt,
         dto::LeaderboardResponse,
         dto::LeaderboardEntry,
+        dto::HighScoresResponse,
+        dto::HighScoreEntry,
         dto::ErrorCode,
         dto::ApiErrorBody,
     )),

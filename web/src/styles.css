@@ -280,6 +280,48 @@ main {
   margin: 0.2rem 0;
 }
 
+/* The global high score board: the arcade wall of fame, on the menu and at
+   run end. */
+#high-scores,
+.high-scores-board {
+  margin: 1rem 0;
+}
+
+.high-scores-heading {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+  color: var(--gold);
+  letter-spacing: 0.3em;
+  text-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
+}
+
+.high-scores-empty {
+  color: var(--dim);
+  margin: 0;
+}
+
+.high-scores {
+  border-collapse: collapse;
+}
+
+.high-scores th,
+.high-scores td {
+  border: 1px solid var(--edge);
+  padding: 0.25rem 0.8rem;
+  text-align: left;
+}
+
+.high-scores th {
+  color: var(--dim);
+  font-weight: normal;
+}
+
+/* The run that just ended: gold, like the badge on the cave menu. */
+.high-scores tr.you {
+  color: var(--gold);
+  font-weight: bold;
+}
+
 .leaderboard {
   border-collapse: collapse;
   margin-top: 0.6rem;

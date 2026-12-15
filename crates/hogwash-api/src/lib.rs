@@ -8,6 +8,8 @@
 //! - `POST /api/v1/scores`       — submit a run; the server replays it through
 //!   `hogwash-core` and persists **only completed runs** (verified
 //!   completions reach the leaderboard),
+//! - `GET  /api/v1/scores`       — the global high score board: top verified
+//!   completions across every cave,
 //! - `GET  /api/v1/scores/{id}`  — top verified leaderboard entries for a cave.
 //!
 //! The server links `hogwash-core` natively so replay verification runs the
@@ -19,7 +21,7 @@
 //! - [`db`] — SQLite persistence for verified scores.
 //! - [`dto`] — the camelCase wire format (the API's projection of the core).
 //! - [`error`] — the API's error surface.
-//! - [`handlers`] — the four HTTP handlers.
+//! - [`handlers`] — the five HTTP handlers.
 //! - [`openapi`] — the generated OpenAPI document (drift-tested against the
 //!   contract).
 
@@ -32,10 +34,7 @@ pub mod openapi;
 
 use std::sync::Arc;
 
-use axum::{
-    routing::{get, post},
-    Router,
-};
+use axum::{routing::get, Router};
 use sqlx::sqlite::SqlitePool;
 
 use crate::catalog::CaveCatalog;
@@ -59,7 +58,10 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/caves", get(handlers::list_caves))
         .route("/api/v1/caves/{cave_id}", get(handlers::get_cave))
-        .route("/api/v1/scores", post(handlers::submit_score))
+        .route(
+            "/api/v1/scores",
+            get(handlers::get_high_scores).post(handlers::submit_score),
+        )
         .route("/api/v1/scores/{cave_id}", get(handlers::get_leaderboard))
         .with_state(state)
 }

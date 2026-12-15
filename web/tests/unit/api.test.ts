@@ -3,7 +3,14 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, getCave, getLeaderboard, listCaves, submitScore } from '../../src/api';
+import {
+  ApiError,
+  getCave,
+  getHighScores,
+  getLeaderboard,
+  listCaves,
+  submitScore,
+} from '../../src/api';
 import type { ApiErrorBody, Cave } from '../../src/types';
 
 /// A minimal fetch double: records the request and replies with a canned body.
@@ -103,16 +110,30 @@ describe('submitScore', () => {
     const recorded = stubFetch(receipt, { status: 201 });
     const result = await submitScore({
       caveId: 'bdcff-sample-cave',
-      playerName: 'Rockford',
+      playerName: 'ROC',
       replay: { inputs: [{ tick: 0, input: { right: true } }] },
     });
     expect(recorded.request.method).toBe('POST');
     expect(JSON.parse(String(recorded.request.body))).toEqual({
       caveId: 'bdcff-sample-cave',
-      playerName: 'Rockford',
+      playerName: 'ROC',
       replay: { inputs: [{ tick: 0, input: { right: true } }] },
     });
     expect(result.verified).toBe(true);
+  });
+});
+
+describe('getHighScores', () => {
+  it('requests the global board with an explicit limit', async () => {
+    const recorded = stubFetch({ entries: [] });
+    await getHighScores(25);
+    expect(recorded.url).toBe('/api/v1/scores?limit=25');
+  });
+
+  it('defaults to the top 10', async () => {
+    const recorded = stubFetch({ entries: [] });
+    await getHighScores();
+    expect(recorded.url).toBe('/api/v1/scores?limit=10');
   });
 });
 
