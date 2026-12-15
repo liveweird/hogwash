@@ -16,6 +16,11 @@ import type { Cave, CoreDeltaEvent, CoreSnapshot, CoreTile } from './types';
 /// reads as a grid of distinct sprites.
 const TILE_SIZE = 0.94;
 
+/// Atlas sprites use hard-edged transparency. Alpha testing preserves depth
+/// writes and instance batching while discarding each frame's transparent
+/// background.
+const SPRITE_ALPHA_TEST = 0.5;
+
 /// The tile types that occupy a grid cell (Empty is "nothing drawn"). The
 /// falling forms of the rocks draw their resting frame — the state is
 /// simulation-internal, not visual.
@@ -159,7 +164,12 @@ export class CaveRenderer {
     // ---------------------------------------------------------- entities --
     this.playerMesh = new THREE.Mesh(
       quadForFrame(this.atlas, 'miner', 0.9),
-      new THREE.MeshStandardMaterial({ map: this.atlas.texture, color: 0xffffff, roughness: 0.6 }),
+      new THREE.MeshStandardMaterial({
+        map: this.atlas.texture,
+        color: 0xffffff,
+        roughness: 0.6,
+        alphaTest: SPRITE_ALPHA_TEST,
+      }),
     );
     this.scene.add(this.playerMesh);
 
@@ -172,6 +182,7 @@ export class CaveRenderer {
         emissive: this.amoebaColor.clone(),
         emissiveMap: this.atlas.texture,
         emissiveIntensity: 0.4,
+        alphaTest: SPRITE_ALPHA_TEST,
       }),
       capacity,
     );
@@ -257,7 +268,12 @@ export class CaveRenderer {
     const map = this.atlas.texture;
     switch (tile) {
       case 'Dirt':
-        return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.95 });
+        return new THREE.MeshStandardMaterial({
+          map,
+          color: 0xffffff,
+          roughness: 0.95,
+          alphaTest: SPRITE_ALPHA_TEST,
+        });
       case 'Boulder':
       case 'FallingBoulder':
         return new THREE.MeshStandardMaterial({
@@ -265,6 +281,7 @@ export class CaveRenderer {
           color: 0xffffff,
           roughness: 0.75,
           metalness: 0.05,
+          alphaTest: SPRITE_ALPHA_TEST,
         });
       case 'Diamond':
       case 'FallingDiamond':
@@ -276,15 +293,23 @@ export class CaveRenderer {
           emissive: this.gemColor.clone(),
           emissiveMap: map,
           emissiveIntensity: 0.35,
+          alphaTest: SPRITE_ALPHA_TEST,
         });
       case 'Brick':
         return new THREE.MeshStandardMaterial({
           map,
           color: 0xffffff,
           roughness: 0.9,
+          alphaTest: SPRITE_ALPHA_TEST,
         });
       case 'Steel':
-        return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.4, metalness: 0.85 });
+        return new THREE.MeshStandardMaterial({
+          map,
+          color: 0xffffff,
+          roughness: 0.4,
+          metalness: 0.85,
+          alphaTest: SPRITE_ALPHA_TEST,
+        });
       case 'Magic':
         return new THREE.MeshStandardMaterial({
           map,
@@ -293,6 +318,7 @@ export class CaveRenderer {
           emissive: new THREE.Color(0x7a3fb8),
           emissiveMap: map,
           emissiveIntensity: 0.6,
+          alphaTest: SPRITE_ALPHA_TEST,
         });
       case 'Exit':
         return new THREE.MeshStandardMaterial({
@@ -302,6 +328,7 @@ export class CaveRenderer {
           emissive: new THREE.Color(cave.palette.exit),
           emissiveMap: map,
           emissiveIntensity: 0.05,
+          alphaTest: SPRITE_ALPHA_TEST,
         });
       default:
         throw new RangeError(`tile has no material: ${tile}`);
@@ -399,6 +426,7 @@ export class CaveRenderer {
         emissiveMap: this.atlas.texture,
         emissiveIntensity: 0.7,
         roughness: 0.4,
+        alphaTest: SPRITE_ALPHA_TEST,
       });
       const mesh = new THREE.Mesh(
         quadForFrame(this.atlas, isFirefly ? 'firefly' : 'butterfly', 0.7),

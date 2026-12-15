@@ -18,8 +18,9 @@ comes from.
    unless you also update `sprites.json` — see *Changing the layout* below.
 3. Frame IDs are the contract: never rename or reorder them. The renderer
    references frames by ID, and the manifest is validated at load time.
-4. Transparent background is fine — encouraged, in fact, for the miner,
-   amoeba, firefly and butterfly.
+4. Use transparent backgrounds for freestanding sprites. The renderer cuts
+   out pixels below 50% alpha, so use solid pixels for the silhouette and
+   fully transparent pixels around it.
 5. Save as PNG, 8-bit RGBA, no interlacing. Draw in sRGB (the texture is
    tagged sRGB on load).
 
@@ -52,8 +53,8 @@ state is simulation-internal, not visual (as in the 1984 original).
 npm run gen-sprites
 ```
 
-rewrites both files with the deterministic placeholder art (`scripts/gen-sprites.mjs`).
-Run it **only before** real artwork exists — it overwrites hand-drawn art.
+restores the deterministic placeholder art (`scripts/gen-sprites.mjs`).
+It overwrites both atlas files, including the shipped artwork.
 
 ## Verifying
 
