@@ -609,7 +609,12 @@ impl Engine {
 
         // 5. Land: anything else — dirt, steel, the amoeba, a blocked roll —
         // returns the object to the stationary state.
-        let _ = self.world.grid.set(cell, tile.at_rest());
+        let resting = tile.at_rest();
+        let _ = self.world.grid.set(cell, resting);
+        events.push(DeltaEvent::TileLanded {
+            at: cell,
+            tile: resting,
+        });
     }
 
     /// Try to roll the rock at `cell` sideways on the rounded surface below
@@ -983,6 +988,32 @@ mod tests {
         });
         assert_eq!(engine.world().player.pos, Point::new(1, 1));
         assert_eq!(engine.world().failure, Some(FailureCause::SelfDestruct));
+    }
+
+    #[test]
+    fn a_landing_rock_emits_tile_landed() {
+        // A boulder one row above the steel floor: tick 1 drops it into the
+        // falling state, tick 2 lands it — the landing event carries the
+        // cell and the stationary tile (the renderer's landing cue).
+        let cave = test_cave(|g| {
+            g.set(Point::new(2, 1), Tile::Boulder).unwrap();
+        });
+        let mut engine = Engine::new(&cave);
+        let first = engine.step(InputFlags::NONE);
+        assert!(
+            !first
+                .iter()
+                .any(|e| matches!(e, DeltaEvent::TileLanded { .. })),
+            "the drop itself is not a landing"
+        );
+        assert_eq!(tile_at(&engine.world().grid, 2, 2), Tile::FallingBoulder);
+        let second = engine.step(InputFlags::NONE);
+        assert_eq!(tile_at(&engine.world().grid, 2, 2), Tile::Boulder);
+        assert!(second.iter().any(|e| matches!(
+            e,
+            DeltaEvent::TileLanded { at, tile }
+                if *at == Point::new(2, 2) && *tile == Tile::Boulder
+        )));
     }
 
     #[test]

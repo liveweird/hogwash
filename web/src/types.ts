@@ -225,6 +225,7 @@ export type CoreExplosionKind = 'ToEmpty' | 'ToDiamonds';
 export type CoreDeltaEvent =
   | { PlayerMoved: { from: CorePoint; to: CorePoint } }
   | { TileMoved: { from: CorePoint; to: CorePoint; tile: CoreTile } }
+  | { TileLanded: { at: CorePoint; tile: CoreTile } }
   | { DirtDug: { at: CorePoint } }
   | { GemCollected: { at: CorePoint } }
   | { Explosion: { at: CorePoint; kind: CoreExplosionKind } }

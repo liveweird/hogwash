@@ -43,6 +43,7 @@ function cuesFor(events: readonly CoreDeltaEvent[], finished: CoreSnapshot | nul
     if ('DirtDug' in event) cues.add('dig');
     if ('GemCollected' in event) cues.add('gem');
     if ('Explosion' in event) cues.add('explode');
+    if ('TileLanded' in event) cues.add('thud');
   }
   if (finished !== null) {
     cues.add(finished.status === 'Completed' ? 'win' : 'lose');

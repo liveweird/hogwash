@@ -496,7 +496,7 @@ dependencies = [
 
 [[package]]
 name = "hogwash-api"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "axum",
  "base64",
@@ -514,14 +514,14 @@ dependencies = [
 
 [[package]]
 name = "hogwash-core"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "hogwash-wasm"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "base64",
  "hogwash-core",

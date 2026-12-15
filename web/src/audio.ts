@@ -5,7 +5,7 @@
 // created lazily on the first [`Sfx.play`] that follows a click/keypress.
 
 /// The sounds the game cues.
-export type SfxName = 'dig' | 'gem' | 'explode' | 'unlock' | 'win' | 'lose';
+export type SfxName = 'dig' | 'gem' | 'explode' | 'thud' | 'unlock' | 'win' | 'lose';
 
 /// The localStorage key the mute preference survives sessions under.
 const MUTE_STORAGE_KEY = 'hogwash:muted';
@@ -76,6 +76,9 @@ export class Sfx {
         break;
       case 'explode':
         this.playExplode(context);
+        break;
+      case 'thud':
+        this.playThud(context);
         break;
       case 'unlock':
         this.playArpeggio(context, [523.25, 659.25, 783.99], 0.09, 'triangle', 0.16);
@@ -162,6 +165,26 @@ export class Sfx {
     source.start(now);
     source.stop(now + 0.4);
     this.tone(context, 120.0, now, 0.35, 'sine', 0.3, 45.0);
+  }
+
+  /// A short low thump: a rock landing (physics.md §2.2 — the landing SFX).
+  private playThud(context: AudioContext): void {
+    if (this.noise === null || this.master === null) {
+      return;
+    }
+    const now = context.currentTime;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 300;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    source.connect(filter).connect(gain).connect(this.master);
+    source.start(now);
+    source.stop(now + 0.09);
+    this.tone(context, 90.0, now, 0.09, 'sine', 0.22, 55.0);
   }
 
   /// A staggered sequence of notes.

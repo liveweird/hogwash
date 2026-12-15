@@ -40,6 +40,14 @@ pub enum DeltaEvent {
         /// Which object moved.
         tile: Tile,
     },
+    /// A falling object landed: it came to rest at `at`, back in the
+    /// stationary state. The renderer answers with the landing cue.
+    TileLanded {
+        /// Cell the object landed on.
+        at: Point,
+        /// The object that landed, in its stationary state.
+        tile: Tile,
+    },
     /// Dirt was dug at `at`.
     DirtDug {
         /// Cell whose dirt was dug away.

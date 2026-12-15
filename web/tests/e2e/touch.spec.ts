@@ -20,3 +20,16 @@ test('touch controls appear and play a run', async ({ page }) => {
   });
   await right.dispatchEvent('pointerup');
 });
+
+test('the abort button self-destructs the run', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('button[data-cave-id="bdcff-sample-cave"]').click();
+  await expect(page.locator('#canvas-host canvas')).toBeVisible();
+
+  // The on-screen abort drives the same held-key path as Backspace: the
+  // miner detonates and the run-end overlay reports the failure.
+  const abort = page.locator('#touch-abort');
+  await abort.dispatchEvent('pointerdown');
+  await expect(page.locator('#overlay h2')).toHaveText('Run failed');
+  await abort.dispatchEvent('pointerup');
+});
