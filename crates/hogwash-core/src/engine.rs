@@ -582,9 +582,17 @@ impl Engine {
         }
 
         // 2. Impact kill: an enemy below is destroyed by the same blast. The
-        // run only survives when the miner stands outside the footprint.
-        if self.world.enemies.iter().any(|e| e.pos == below) {
-            let miner_hit = self.explode_3x3(below, Tile::Empty, ExplosionKind::ToEmpty, events);
+        // blast follows the enemy's kind — a firefly blows away to empty
+        // space, a butterfly to diamonds (the original's `check_hit_enemy`
+        // selects it). The run only survives when the miner stands outside
+        // the footprint.
+        if let Some(enemy) = self.world.enemies.iter().find(|e| e.pos == below).copied() {
+            let (result, kind) = if enemy.kind.follows_left_hand() {
+                (Tile::Empty, ExplosionKind::ToEmpty)
+            } else {
+                (Tile::Diamond, ExplosionKind::ToDiamonds)
+            };
+            let miner_hit = self.explode_3x3(below, result, kind, events);
             if miner_hit {
                 self.world.status = RunStatus::Failed;
                 self.world.failure = Some(FailureCause::Crushed);
@@ -1385,6 +1393,38 @@ mod tests {
         engine.step(InputFlags::NONE); // tick 2: the falling rock hits the firefly
         assert_eq!(engine.world().enemies.len(), 0);
         assert_eq!(tile_at(&engine.world().grid, 2, 3), Tile::Empty);
+        assert_eq!(engine.world().status, RunStatus::Running);
+    }
+
+    #[test]
+    fn falling_boulder_striking_a_butterfly_blasts_to_diamonds() {
+        // The same enemy trap with a butterfly: the original's `check_hit_enemy`
+        // selects the blast by kind — a butterfly struck by a falling object
+        // leaves diamonds, a firefly leaves empty space.
+        let mut cave = base_cave(6, 5, |g| {
+            g.set(Point::new(1, 3), Tile::Brick).unwrap();
+            g.set(Point::new(3, 3), Tile::Brick).unwrap();
+            g.set(Point::new(2, 1), Tile::Boulder).unwrap();
+        });
+        cave.enemy_spawns = vec![Enemy::new(
+            EnemyKind::Butterfly,
+            Point::new(2, 3),
+            Direction::Down,
+        )];
+        let mut engine = Engine::new(&cave);
+        engine.step(InputFlags::NONE); // tick 1: the rock drops to (2,2)
+        let events = engine.step(InputFlags::NONE); // tick 2: the strike
+        assert_eq!(engine.world().enemies.len(), 0);
+        // The blast footprint is diamonds now — including the butterfly's cell.
+        assert_eq!(tile_at(&engine.world().grid, 2, 3), Tile::Diamond);
+        assert_eq!(tile_at(&engine.world().grid, 2, 2), Tile::Diamond);
+        assert!(events.iter().any(|e| matches!(
+            e,
+            DeltaEvent::Explosion {
+                kind: ExplosionKind::ToDiamonds,
+                ..
+            }
+        )));
         assert_eq!(engine.world().status, RunStatus::Running);
     }
 

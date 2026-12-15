@@ -83,6 +83,10 @@ export interface RunnerOptions {
 
 /// Drives one run: a logic tick every `tickMs`, the input held at that moment,
 /// and the run recorded as a replay the API can verify.
+///
+/// Input is sampled once per tick, so a press that starts *and* ends between
+/// two ticks would otherwise be lost — the runner latches every press until
+/// the next tick consumes it, which keeps quick taps as reliable as held keys.
 export class GameRunner {
   private readonly session: LogicSession;
   private readonly tickMs: number;
@@ -90,6 +94,8 @@ export class GameRunner {
   private readonly onEnd?: (snapshot: CoreSnapshot) => void;
 
   private readonly held = new Set<string>();
+  /// Presses since the last tick — the latch that saves sub-tick taps.
+  private readonly pending = new Set<string>();
   private readonly recorded: ReplayInput[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private started = false;
@@ -108,13 +114,15 @@ export class GameRunner {
     return this.tickMs;
   }
 
-  /// Marks a keyboard `code` as held (or released, when `down` is false).
+  /// Marks a keyboard `code` as held (or released, when `down` is false). A
+  /// press is latched until the next tick even if the key is released first.
   press(code: string, down: boolean): void {
     if (!isGameKey(code)) {
       return;
     }
     if (down) {
       this.held.add(code);
+      this.pending.add(code);
     } else {
       this.held.delete(code);
     }
@@ -165,14 +173,22 @@ export class GameRunner {
     return this.recorded.map((input) => ({ tick: input.tick, input: { ...input.input } }));
   }
 
-  /// Advances exactly one logic tick: applies the held input, collects the
-  /// snapshot and events, records the run, and notifies the listeners. When
-  /// the run ends, the loop stops and [`RunnerOptions.onEnd`] fires once.
+  /// Advances exactly one logic tick: applies the held input plus anything
+  /// latched since the last tick, collects the snapshot and events, records
+  /// the run, and notifies the listeners. When the run ends, the loop stops
+  /// and [`RunnerOptions.onEnd`] fires once.
   tick(): void {
     if (this.finished || this.paused) {
       return;
     }
-    const flags = flagsFromHeld(this.held);
+    // Held keys keep applying every tick; latched taps apply exactly once —
+    // the union of the two is this tick's input.
+    const codes = new Set(this.held);
+    for (const code of this.pending) {
+      codes.add(code);
+    }
+    this.pending.clear();
+    const flags = flagsFromHeld(codes);
     // The tick the input is applied to is the tick counter *before* stepping.
     const tick = this.session.tick();
     this.session.apply_input(JSON.stringify(flags));

@@ -157,6 +157,7 @@ hogwash/
 | — | Faithful physics: the 1984 crush rule (only a *falling* rock kills; a resting rock on the miner is supported), falling rock/diamond states, unified 3×3 blasts — Cave A level 1 pinned as a verified completion | ✅ done (v0.7.0) |
 | — | Manual self-destruct (the abort input): the miner detonates in place and the run ends — contract, engine, WASM bridge, client keybind, replay recording | ✅ done (v0.8.0) |
 | — | Landing SFX (the spec's landing cue, via a new `TileLanded` event) + an on-screen abort button for touch screens | ✅ done (v0.8.1) |
+| — | Input smoothing (sub-tick taps are latched, never dropped) + the butterfly strike now blasts to diamonds, per the original's `check_hit_enemy` | ✅ done (v0.8.2) |
 
 Each phase is committed, tagged and released before the next begins.
 

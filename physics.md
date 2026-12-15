@@ -41,6 +41,8 @@ Boulders and Diamonds follow identical movement physics and exist in one of two 
 
 > **Key Rule:** A stationary boulder resting directly on top of the player's head does **not** kill the player. An object must already be in the **Falling** state—having dropped at least 1 tile or rolled sideways off a rounded surface—to trigger a lethal impact on the tile below it.
 
+> **Blast Result on an Enemy Strike:** The 3×3 explosion a falling object triggers when it strikes an enemy follows the enemy's kind — a **Firefly** is blown away leaving `Empty` tiles, a **Butterfly** leaves `Diamond` tiles (the original's `check_hit_enemy`). `SteelWall` stays immune either way.
+
 ---
 
 ## 3. Player Death Conditions

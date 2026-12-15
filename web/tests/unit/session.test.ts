@@ -194,4 +194,45 @@ describe('GameRunner', () => {
     runner.tick();
     expect(session.inputs).toEqual(['{}']);
   });
+
+  it('latches a tap that starts and ends between two ticks', () => {
+    // The smoothness fix: a quick tap shorter than one tick used to be
+    // sampled away between ticks and lost. The latch applies it once.
+    const session = new FakeSession();
+    const runner = new GameRunner(session, { tickMs: 150 });
+    runner.press('ArrowRight', true);
+    runner.press('ArrowRight', false); // released before the next tick
+    runner.tick();
+    runner.tick(); // the held key is gone: nothing applies.
+
+    expect(session.inputs).toEqual(['{"right":true}', '{}']);
+    const replay = runner.replay();
+    expect(replay).toHaveLength(1);
+    expect(replay[0]?.input).toEqual({ right: true });
+  });
+
+  it('latches every key pressed between two ticks, once each', () => {
+    const session = new FakeSession();
+    const runner = new GameRunner(session, { tickMs: 150 });
+    runner.press('KeyZ', true);
+    runner.press('KeyZ', false);
+    runner.press('ArrowLeft', true);
+    runner.press('ArrowLeft', false);
+    runner.tick();
+
+    // Both latched taps land in the one tick (key order is not stable).
+    expect(session.inputs).toHaveLength(1);
+    expect(JSON.parse(session.inputs[0] ?? '{}')).toEqual({ left: true, action: true });
+  });
+
+  it('keeps a held key applying on every tick after the latch', () => {
+    const session = new FakeSession();
+    const runner = new GameRunner(session, { tickMs: 150 });
+    runner.press('ArrowDown', true); // held across all three ticks
+    runner.tick();
+    runner.tick();
+    runner.tick();
+
+    expect(session.inputs).toEqual(['{"down":true}', '{"down":true}', '{"down":true}']);
+  });
 });
