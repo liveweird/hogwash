@@ -23,8 +23,9 @@
 //! treats walls as impassable and falls back to butterflies in the
 //! diamond-free butterfly caves) — with a no-progress penalty and a small
 //! per-tick cost that prefers short solutions. States that collapse onto an
-//! already-kept state (same miner, gems, enemies, amoeba and grid) are dropped,
-//! so the beam spends its slots on genuinely different futures.
+//! already-kept state (same miner, gems, enemies, amoeba, grid, generator
+//! phase and magic wall) are dropped, so the beam spends its slots on
+//! genuinely different futures.
 //!
 //! Set `HOGWASH_SOLVE_DEBUG=1` for per-tick progress on stderr.
 //!
@@ -102,13 +103,22 @@ fn mix_u16(h: &mut u64, word: u16) {
     mix(h, (word >> 8) as u8);
 }
 
+/// Mixes one 64-bit word into an FNV-1a hash.
+fn mix_u64(h: &mut u64, word: u64) {
+    for shift in (0..64).step_by(8) {
+        mix(h, (word >> shift) as u8);
+    }
+}
+
 /// A deterministic hash of everything that decides a state's future: the
-/// miner, gems, the exit, the enemies, the amoeba and the whole grid — minus
-/// the hidden RNG phase (push outcomes aside, states differing only there are
-/// near-equivalent, and the beam keeps many such states anyway). The hash
-/// stands in for the state itself so the seen-set stays small; a 64-bit
-/// collision would only cost the search one branch, and any emitted run is
-/// re-verified before it is printed.
+/// miner, gems, the exit, the enemies, the amoeba, the whole grid — and the
+/// hidden engine state, the generator phase and the magic-wall activation.
+/// The phase matters because the amoeba grows from it: two runs at the same
+/// visible state but different phases draw — and so grow, push — differently
+/// from here on, and dropping one as a duplicate would lose a genuinely
+/// different future. The hash stands in for the state itself so the seen-set
+/// stays small; a 64-bit collision would only cost the search one branch,
+/// and any emitted run is re-verified before it is printed.
 fn state_hash(engine: &Engine) -> u64 {
     let world = engine.world();
     let mut h = 0xcbf29ce484222325u64;
@@ -130,6 +140,18 @@ fn state_hash(engine: &Engine) -> u64 {
     }
     for tile in world.grid.tiles() {
         mix(&mut h, *tile as u8);
+    }
+    // The hidden engine state: the generator phase (the amoeba's growth draws
+    // from it) and the magic wall's activation — both decide futures the
+    // visible grid cannot show.
+    mix_u64(&mut h, engine.rng_phase());
+    match engine.magic_wall_state() {
+        None => mix(&mut h, 0),
+        Some(started) => {
+            mix(&mut h, 1);
+            mix_u16(&mut h, started as u16);
+            mix_u16(&mut h, (started >> 16) as u16);
+        }
     }
     h
 }
@@ -571,7 +593,13 @@ fn dump(cave: &CaveDefinition, cave_id: &str) {
 /// beam — so no single width solves every cave. The sweep tries each width in
 /// turn and returns the first completion, keeping a bare `solve_cave <cave-id>`
 /// reproducible for every solvable cave.
-const SWEEP_BEAMS: [usize; 2] = [400, 2000];
+///
+/// 5000 is there because of the sound state hash: a boulder-heavy cave (B)
+/// draws the push chance on nearly every tick, so its states differ by
+/// generator phase alone and the seen-set can no longer collapse them — the
+/// 2000 beam fills with near-duplicates of one future, and only the wider
+/// beam still reaches the completion.
+const SWEEP_BEAMS: [usize; 3] = [400, 2000, 5000];
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();

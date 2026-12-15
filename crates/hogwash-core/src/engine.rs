@@ -115,6 +115,25 @@ impl Engine {
         &self.world
     }
 
+    /// The in-run generator's current phase (see [`RunRandom::phase`]).
+    ///
+    /// With [`Engine::magic_wall_state`], the hidden part of an engine state's
+    /// identity: two engines at the same visible state but different generator
+    /// phases draw — and so grow amoeba, resolve pushes — differently from
+    /// here on.
+    pub fn rng_phase(&self) -> u64 {
+        self.rng.phase()
+    }
+
+    /// The magic wall's activation state (see the [`MagicWallState`] docs):
+    /// `None` is dormant, `Some(tick)` active until the configured duration
+    /// elapses. A wall that is about to transform the next falling object,
+    /// and one that has already expired, look alike on the grid but have
+    /// different futures.
+    pub fn magic_wall_state(&self) -> Option<u32> {
+        self.magic_wall
+    }
+
     /// Whether the run is still in progress.
     pub fn is_running(&self) -> bool {
         self.world.is_running()
@@ -1605,5 +1624,30 @@ mod tests {
         assert_eq!(snap.quota, 1);
         assert_eq!(snap.status, RunStatus::Running);
         assert!(!snap.exit_open);
+    }
+
+    // ------------------------------------------------------ hidden state --
+
+    #[test]
+    fn the_hidden_engine_state_starts_from_the_cave() {
+        let cave = test_cave(|_| {});
+        let engine = Engine::new(&cave);
+        assert_eq!(engine.rng_phase(), u64::from(cave.seed));
+        assert_eq!(engine.magic_wall_state(), None);
+    }
+
+    #[test]
+    fn an_amoeba_tick_advances_the_rng_phase() {
+        // A living colony draws once per tick (the classic 3/100 slow growth
+        // is never certain and never zero), so the hidden phase is part of
+        // the state's identity: two runs at the same visible state but
+        // different phases have different futures.
+        let mut cave = test_cave(|_| {});
+        cave.amoeba_spawns
+            .push(AmoebaCell::new(Point::new(4, 2), 0));
+        let mut engine = Engine::new(&cave);
+        let before = engine.rng_phase();
+        engine.step(right());
+        assert_ne!(engine.rng_phase(), before);
     }
 }

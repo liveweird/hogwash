@@ -59,6 +59,17 @@ impl RunRandom {
         (self.next_u64() >> 32) as u32
     }
 
+    /// The generator's current phase: its internal counter state.
+    ///
+    /// Every draw advances it, and two generators that share a phase draw
+    /// identically from here on — so the phase is part of an engine state's
+    /// identity. Anything that deduplicates or memoises engine states (the
+    /// cave solver's seen-set) must include it: two runs at the same visible
+    /// state but different phases have different futures.
+    pub const fn phase(&self) -> u64 {
+        self.state
+    }
+
     /// Returns a uniform value in `0..n`.
     ///
     /// Uses modulo reduction; for the small `n` this engine draws with (up to
@@ -141,6 +152,30 @@ mod tests {
         }
         assert_eq!(rng.below(0), 0);
         assert_eq!(rng.below(1), 0);
+    }
+
+    #[test]
+    fn phase_advances_with_draws() {
+        let mut a = RunRandom::new(0x0A);
+        let mut b = RunRandom::new(0x0A);
+        assert_eq!(
+            a.phase(),
+            b.phase(),
+            "the same seed starts at the same phase"
+        );
+        a.next_u64();
+        assert_ne!(a.phase(), b.phase(), "a draw advances the phase");
+        for _ in 0..7 {
+            a.next_u64();
+        }
+        for _ in 0..8 {
+            b.next_u64();
+        }
+        assert_eq!(
+            a.phase(),
+            b.phase(),
+            "the same number of draws lands on the same phase"
+        );
     }
 
     #[test]
