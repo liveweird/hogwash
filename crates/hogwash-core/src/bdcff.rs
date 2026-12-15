@@ -153,8 +153,10 @@ fn initial_fill_tile(element: Element) -> Tile {
         Element::MagicWall => Tile::Magic,
         Element::Outbox => Tile::Exit,
         Element::SteelWall => Tile::Steel,
-        Element::Boulder | Element::BoulderFalling => Tile::Boulder,
-        Element::Diamond | Element::DiamondFalling => Tile::Diamond,
+        Element::Boulder => Tile::Boulder,
+        Element::BoulderFalling => Tile::FallingBoulder,
+        Element::Diamond => Tile::Diamond,
+        Element::DiamondFalling => Tile::FallingDiamond,
         _ => Tile::Empty,
     }
 }
@@ -209,11 +211,17 @@ impl CaveBuilder {
             Element::SteelWall => {
                 let _ = self.grid.set(at, Tile::Steel);
             }
-            Element::Boulder | Element::BoulderFalling => {
+            Element::Boulder => {
                 let _ = self.grid.set(at, Tile::Boulder);
             }
-            Element::Diamond | Element::DiamondFalling => {
+            Element::BoulderFalling => {
+                let _ = self.grid.set(at, Tile::FallingBoulder);
+            }
+            Element::Diamond => {
                 let _ = self.grid.set(at, Tile::Diamond);
+            }
+            Element::DiamondFalling => {
+                let _ = self.grid.set(at, Tile::FallingDiamond);
             }
             Element::Inbox => {
                 self.player_start = Some(at);

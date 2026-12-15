@@ -172,6 +172,8 @@ export type CoreTile =
   | 'Dirt'
   | 'Boulder'
   | 'Diamond'
+  | 'FallingBoulder'
+  | 'FallingDiamond'
   | 'Brick'
   | 'Steel'
   | 'Magic'

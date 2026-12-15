@@ -13,11 +13,15 @@ import type { Cave, CoreDeltaEvent, CoreSnapshot, CoreTile } from './types';
 /// Depth of a tile box (the cave is a 3D relief, not a flat plane).
 const TILE_DEPTH = 0.55;
 
-/// The tile types that occupy a grid cell (Empty is "nothing drawn").
+/// The tile types that occupy a grid cell (Empty is "nothing drawn"). The
+/// falling forms of the rocks look identical to their resting counterparts —
+/// the state is simulation-internal, not visual.
 const TILE_TYPES: readonly CoreTile[] = [
   'Dirt',
   'Boulder',
   'Diamond',
+  'FallingBoulder',
+  'FallingDiamond',
   'Brick',
   'Steel',
   'Magic',
@@ -137,20 +141,24 @@ export class CaveRenderer {
       'Dirt',
       new THREE.MeshStandardMaterial({ color: this.dirtColor, roughness: 0.95 }),
     );
-    this.tileMaterials.set(
-      'Boulder',
-      new THREE.MeshStandardMaterial({ color: 0x9c8f7f, roughness: 0.75, metalness: 0.05 }),
-    );
-    this.tileMaterials.set(
-      'Diamond',
-      new THREE.MeshStandardMaterial({
-        color: this.gemColor,
-        roughness: 0.15,
-        metalness: 0.35,
-        emissive: this.gemColor.clone(),
-        emissiveIntensity: 0.35,
-      }),
-    );
+    const boulderMaterial = new THREE.MeshStandardMaterial({
+      color: 0x9c8f7f,
+      roughness: 0.75,
+      metalness: 0.05,
+    });
+    this.tileMaterials.set('Boulder', boulderMaterial);
+    // A falling rock looks identical to its resting counterpart — the state is
+    // simulation-internal, not visual.
+    this.tileMaterials.set('FallingBoulder', boulderMaterial);
+    const diamondMaterial = new THREE.MeshStandardMaterial({
+      color: this.gemColor,
+      roughness: 0.15,
+      metalness: 0.35,
+      emissive: this.gemColor.clone(),
+      emissiveIntensity: 0.35,
+    });
+    this.tileMaterials.set('Diamond', diamondMaterial);
+    this.tileMaterials.set('FallingDiamond', diamondMaterial);
     this.tileMaterials.set(
       'Brick',
       new THREE.MeshStandardMaterial({ color: new THREE.Color(cave.palette.wall), roughness: 0.9 }),

@@ -446,11 +446,17 @@ pub fn decode_cave(bytes: &[u8], level: u8) -> Result<CaveDefinition, CoreError>
                 cellcode::STEEL => {
                     let _ = grid.set(pos, Tile::Steel);
                 }
-                cellcode::BOULDER | cellcode::FALLING_BOULDER => {
+                cellcode::BOULDER => {
                     let _ = grid.set(pos, Tile::Boulder);
                 }
-                cellcode::DIAMOND | cellcode::FALLING_DIAMOND => {
+                cellcode::FALLING_BOULDER => {
+                    let _ = grid.set(pos, Tile::FallingBoulder);
+                }
+                cellcode::DIAMOND => {
                     let _ = grid.set(pos, Tile::Diamond);
+                }
+                cellcode::FALLING_DIAMOND => {
+                    let _ = grid.set(pos, Tile::FallingDiamond);
                 }
                 // Space, the inbox (already captured) and every transient or
                 // unused code stay empty.
