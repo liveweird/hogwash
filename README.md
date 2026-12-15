@@ -164,7 +164,7 @@ hogwash/
 | — | Miner orientation and walk animation: twelve atlas frames (idle + two-phase walk per facing); the miner faces his last move and strides while moving | ✅ done (v0.10.0) |
 | — | Artist artwork for the miner's walk cycle + a fix: frame UVs are remapped from the base attribute, so repeated pose changes no longer compound | ✅ done (v0.10.1) |
 | — | C64 catalog deepening: the original's remaining fifteen caves (B–P), imported byte-exact from the disassembly listing — completing the sixteen-cave classic set (A–P); six caves pinned by verified completion replays, the other ten documented as imported-but-not-solver-proven; the four intermissions are documented and excluded | ✅ done (v0.11.0) |
-| — | High score list: the global arcade board — `GET /api/v1/scores`, the top verified completions across every cave; arcade-initials entry (three A–Z letters); the board greets the cave menu and the just-submitted run is highlighted at run end | ✅ done |
+| — | High score list: the global arcade board — `GET /api/v1/scores`, the top verified completions across every cave; arcade-initials entry (three A–Z letters); the board greets the cave menu and the just-submitted run is highlighted at run end | ✅ done (v0.12.0) |
 
 Each phase is committed, tagged and released before the next begins.
 
