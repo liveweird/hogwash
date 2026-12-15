@@ -82,6 +82,7 @@ export class CaveRenderer {
 
   private readonly playerMesh: THREE.Mesh;
   private readonly playerGeometry: THREE.PlaneGeometry;
+  private readonly playerBaseUv: THREE.BufferAttribute;
   private readonly playerLight: THREE.PointLight;
 
   /// The miner's presentation state: the direction he last moved in, whether
@@ -182,7 +183,13 @@ export class CaveRenderer {
     this.exitMaterial = this.tileMaterials.get('Exit') as THREE.MeshStandardMaterial;
 
     // ---------------------------------------------------------- entities --
-    this.playerGeometry = quadForFrame(this.atlas, minerFrameId('down', false, 0), 0.9);
+    this.playerGeometry = new THREE.PlaneGeometry(0.9, 0.9);
+    this.playerBaseUv = (this.playerGeometry.getAttribute('uv') as THREE.BufferAttribute).clone();
+    applyFrameUv(
+      this.playerGeometry,
+      this.atlas.uvFor(minerFrameId('down', false, 0)),
+      this.playerBaseUv,
+    );
     this.playerMesh = new THREE.Mesh(
       this.playerGeometry,
       new THREE.MeshStandardMaterial({
@@ -395,7 +402,7 @@ export class CaveRenderer {
     );
     if (frameId !== this.playerFrame) {
       this.playerFrame = frameId;
-      applyFrameUv(this.playerGeometry, this.atlas.uvFor(frameId));
+      applyFrameUv(this.playerGeometry, this.atlas.uvFor(frameId), this.playerBaseUv);
     }
 
     // Enemies glide too, but only while their count is stable — an explosion

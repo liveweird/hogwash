@@ -3,11 +3,13 @@
 // mapping the renderer draws from.
 
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 
 import manifest from '../../art/sprites.json';
 import {
   REQUIRED_FRAMES,
   TILE_FRAME,
+  applyFrameUv,
   frameUv,
   minerFrameId,
   validateManifest,
@@ -121,6 +123,43 @@ describe('frame UV maths', () => {
     expect(uv.v1).toBeCloseTo(1 - 32 / 96 - 0.5 / 96, 10);
     expect(uv.v0).toBeCloseTo(1 - 64 / 96 + 0.5 / 96, 10);
     expect(uv.u0).toBeCloseTo(0.5 / 128, 10);
+  });
+
+  it('remaps one geometry between frames from its original UVs', () => {
+    const geometry = new THREE.PlaneGeometry(1, 1);
+    const source = (geometry.getAttribute('uv') as THREE.BufferAttribute).clone();
+    const first = { u0: 0.1, v0: 0.2, u1: 0.3, v1: 0.4 };
+    const second = { u0: 0.6, v0: 0.5, u1: 0.9, v1: 0.8 };
+    const expectUv = (expected: number[]): void => {
+      const actual = Array.from(geometry.getAttribute('uv').array);
+      expect(actual).toHaveLength(expected.length);
+      expected.forEach((value, index) => expect(actual[index]).toBeCloseTo(value, 6));
+    };
+
+    applyFrameUv(geometry, first, source);
+    applyFrameUv(geometry, second, source);
+    expectUv([
+      second.u0,
+      second.v1,
+      second.u1,
+      second.v1,
+      second.u0,
+      second.v0,
+      second.u1,
+      second.v0,
+    ]);
+
+    applyFrameUv(geometry, first, source);
+    expectUv([
+      first.u0,
+      first.v1,
+      first.u1,
+      first.v1,
+      first.u0,
+      first.v0,
+      first.u1,
+      first.v0,
+    ]);
   });
 });
 

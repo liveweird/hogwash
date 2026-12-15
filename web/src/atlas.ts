@@ -108,12 +108,17 @@ export function frameUv(frame: AtlasFrame, sheetWidth: number, sheetHeight: numb
 
 /// Remaps a geometry's UV attribute onto a frame's rectangle. A default
 /// `PlaneGeometry` has UVs spanning `[0,1]` with `v = 1` at the top, so the
-/// rectangle's `v1` (top) lands on the plane's top edge.
-export function applyFrameUv(geometry: THREE.BufferGeometry, uv: FrameUv): void {
+/// rectangle's `v1` (top) lands on the plane's top edge. Pass the geometry's
+/// original UV attribute when remapping the same geometry between frames.
+export function applyFrameUv(
+  geometry: THREE.BufferGeometry,
+  uv: FrameUv,
+  source = geometry.getAttribute('uv') as THREE.BufferAttribute,
+): void {
   const attribute = geometry.getAttribute('uv') as THREE.BufferAttribute;
   for (let index = 0; index < attribute.count; index += 1) {
-    const u = attribute.getX(index);
-    const v = attribute.getY(index);
+    const u = source.getX(index);
+    const v = source.getY(index);
     attribute.setXY(index, uv.u0 + u * (uv.u1 - uv.u0), uv.v0 + v * (uv.v1 - uv.v0));
   }
   attribute.needsUpdate = true;
