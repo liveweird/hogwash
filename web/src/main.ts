@@ -5,6 +5,7 @@
 import init, { GameSession } from './wasm/hogwash_wasm.js';
 
 import { ApiError, getCave, getLeaderboard, listCaves, submitScore } from './api';
+import { loadAtlas, type Atlas } from './atlas';
 import { Sfx, type SfxName } from './audio';
 import { renderCaveMenu, renderRunEnd, updateHud, type HudRefs } from './hud';
 import { loadProgress, recordVerifiedRun, storeProgress, type ProgressMap } from './progress';
@@ -241,7 +242,20 @@ async function main(): Promise<void> {
       return;
     }
 
-    renderer = new CaveRenderer(canvasHost, cave);
+    // The sheet is the artist's contract: a manifest violation or a missing
+    // file must surface as a status message, not a dead click handler.
+    let atlas: Atlas;
+    try {
+      atlas = await loadAtlas();
+    } catch {
+      status.textContent = 'the sprite atlas failed to load';
+      game.hidden = true;
+      hud.hidden = true;
+      menu.hidden = false;
+      return;
+    }
+
+    renderer = new CaveRenderer(canvasHost, cave, atlas);
     runner = new GameRunner(session, {
       tickMs: cave.physics.tickMs,
       onTick: (result: TickResult) => {

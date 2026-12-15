@@ -158,6 +158,7 @@ hogwash/
 | — | Manual self-destruct (the abort input): the miner detonates in place and the run ends — contract, engine, WASM bridge, client keybind, replay recording | ✅ done (v0.8.0) |
 | — | Landing SFX (the spec's landing cue, via a new `TileLanded` event) + an on-screen abort button for touch screens | ✅ done (v0.8.1) |
 | — | Input smoothing (sub-tick taps are latched, never dropped) + the butterfly strike now blasts to diamonds, per the original's `check_hit_enemy` | ✅ done (v0.8.2) |
+| — | Sprite-atlas pipeline: an artist-editable sheet (`web/art/sprites.png` + a manifest of stable frame IDs, placeholder art generated deterministically) replaces the renderer's coloured boxes with lit textured quads | ✅ done (v0.9.0) |
 
 Each phase is committed, tagged and released before the next begins.
 

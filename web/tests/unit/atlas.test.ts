@@ -1,0 +1,110 @@
+// Unit tests for the sprite atlas: the manifest contract an external artist
+// must honour, the UV maths that maps frames onto quads, and the tile→frame
+// mapping the renderer draws from.
+
+import { describe, expect, it } from 'vitest';
+
+import manifest from '../../art/sprites.json';
+import {
+  REQUIRED_FRAMES,
+  TILE_FRAME,
+  frameUv,
+  validateManifest,
+  type AtlasFrame,
+  type AtlasManifest,
+} from '../../src/atlas';
+
+const sheet = manifest as AtlasManifest;
+
+/// A minimal valid manifest for the negative cases.
+function testManifest(frames: AtlasFrame[]): AtlasManifest {
+  const rows = Math.ceil(frames.length / 4);
+  return { frameSize: 32, columns: 4, width: 128, height: rows * 32, frames };
+}
+
+const dirt: AtlasFrame = { id: 'dirt', x: 0, y: 0, width: 32, height: 32 };
+
+describe('atlas manifest contract', () => {
+  it('the shipped sheet validates against every required frame', () => {
+    expect(() => validateManifest(sheet)).not.toThrow();
+    for (const id of REQUIRED_FRAMES) {
+      expect(sheet.frames.some((frame) => frame.id === id)).toBe(true);
+    }
+  });
+
+  it('rejects a manifest missing a required frame', () => {
+    const frames = REQUIRED_FRAMES.filter((id) => id !== 'dirt').map((id, index) => ({
+      id,
+      x: (index % 4) * 32,
+      y: Math.floor(index / 4) * 32,
+      width: 32,
+      height: 32,
+    }));
+    expect(() => validateManifest(testManifest(frames))).toThrow(/missing the required frame "dirt"/);
+  });
+
+  it('rejects overlapping frames', () => {
+    const frames: AtlasFrame[] = [
+      dirt,
+      { id: 'boulder', x: 16, y: 0, width: 32, height: 32 }, // overlaps dirt
+    ];
+    expect(() => validateManifest(testManifest(frames))).toThrow(/overlap/);
+  });
+
+  it('rejects a frame outside the sheet', () => {
+    const frames: AtlasFrame[] = [{ id: 'dirt', x: 112, y: 0, width: 32, height: 32 }];
+    expect(() => validateManifest(testManifest(frames))).toThrow(/outside the 128x32 sheet/);
+  });
+
+  it('rejects a sheet whose dimensions disagree with its layout', () => {
+    expect(() => validateManifest({ ...sheet, width: 129 })).toThrow(
+      /width 129 != columns\*frameSize/,
+    );
+  });
+});
+
+describe('frame UV maths', () => {
+  it('maps the top-left frame to its rectangle, inset by half a texel', () => {
+    // dirt is at (0,0) 32x32 on a 128x96 sheet.
+    const uv = frameUv(dirt, 128, 96);
+    const insetU = 0.5 / 128;
+    const insetV = 0.5 / 96;
+    expect(uv.u0).toBeCloseTo(insetU, 10);
+    expect(uv.u1).toBeCloseTo(32 / 128 - insetU, 10);
+    // Three.js textures are Y-flipped: the frame's top edge is v1.
+    expect(uv.v1).toBeCloseTo(1 - insetV, 10);
+    expect(uv.v0).toBeCloseTo(1 - 32 / 96 + insetV, 10);
+  });
+
+  it('maps a frame in the second row below the first', () => {
+    // boulder is at (32,0); diamond at (64,0); brick at (96,0); steel (row 2) at (0,32).
+    const steel: AtlasFrame = { id: 'steel', x: 0, y: 32, width: 32, height: 32 };
+    const uv = frameUv(steel, 128, 96);
+    expect(uv.v1).toBeCloseTo(1 - 32 / 96 - 0.5 / 96, 10);
+    expect(uv.v0).toBeCloseTo(1 - 64 / 96 + 0.5 / 96, 10);
+    expect(uv.u0).toBeCloseTo(0.5 / 128, 10);
+  });
+});
+
+describe('tile → frame mapping', () => {
+  it('gives every tile a frame that exists on the sheet', () => {
+    for (const frame of Object.values(TILE_FRAME)) {
+      expect(sheet.frames.some((f) => f.id === frame)).toBe(true);
+    }
+  });
+
+  it('draws the falling forms with their resting art', () => {
+    expect(TILE_FRAME.FallingBoulder).toBe(TILE_FRAME.Boulder);
+    expect(TILE_FRAME.FallingDiamond).toBe(TILE_FRAME.Diamond);
+  });
+
+  it('maps each tile to its expected frame', () => {
+    expect(TILE_FRAME.Dirt).toBe('dirt');
+    expect(TILE_FRAME.Boulder).toBe('boulder');
+    expect(TILE_FRAME.Diamond).toBe('diamond');
+    expect(TILE_FRAME.Brick).toBe('brick');
+    expect(TILE_FRAME.Steel).toBe('steel');
+    expect(TILE_FRAME.Magic).toBe('magic');
+    expect(TILE_FRAME.Exit).toBe('exit');
+  });
+});

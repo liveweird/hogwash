@@ -84,6 +84,18 @@ test('a verified completion badges the cave in the menu', async ({ page }) => {
   await expect(page.locator('button[data-cave-id="bdcff-vault"] .cave-best')).toHaveCount(0);
 });
 
+test('the cave is drawn from the sprite atlas', async ({ page }) => {
+  // The renderer only exists once the atlas sheet has loaded and its manifest
+  // validated, so a visible canvas proves the pipeline end to end; the
+  // response check proves the sheet was really fetched from the dev server.
+  const sheet = page.waitForResponse(
+    (response) => response.url().includes('sprites.png') && response.status() === 200,
+  );
+  await page.goto('/');
+  await startCave(page, 'bdcff-sample-cave');
+  expect((await sheet).status()).toBe(200);
+});
+
 test('arrow keys walk the cave menu', async ({ page }) => {
   await page.goto('/');
   // The menu renders once the WASM engine and the catalog are ready; wait for

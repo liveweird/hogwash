@@ -1,5 +1,6 @@
-// The Three.js renderer: a fixed side-on 3D view of the cave with PBR tile
-// materials, dynamic lighting, per-tick delta animation and particle bursts.
+// The Three.js renderer: a fixed side-on view of the cave drawn from the
+// artist's sprite atlas — flat textured quads (no complex 3D objects), dynamic
+// lighting, per-tick delta animation and particle bursts.
 //
 // The renderer never derives simulation state — it only *animates* what the
 // WASM bridge reports: the snapshot grid is rebuilt each tick, entities
@@ -8,14 +9,16 @@
 
 import * as THREE from 'three';
 
+import { TILE_FRAME, quadForFrame, type Atlas } from './atlas';
 import type { Cave, CoreDeltaEvent, CoreSnapshot, CoreTile } from './types';
 
-/// Depth of a tile box (the cave is a 3D relief, not a flat plane).
-const TILE_DEPTH = 0.55;
+/// The world size of a tile quad: a touch smaller than the cell, so the cave
+/// reads as a grid of distinct sprites.
+const TILE_SIZE = 0.94;
 
 /// The tile types that occupy a grid cell (Empty is "nothing drawn"). The
-/// falling forms of the rocks look identical to their resting counterparts —
-/// the state is simulation-internal, not visual.
+/// falling forms of the rocks draw their resting frame — the state is
+/// simulation-internal, not visual.
 const TILE_TYPES: readonly CoreTile[] = [
   'Dirt',
   'Boulder',
@@ -51,23 +54,22 @@ export class CaveRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly atlas: Atlas;
 
   private readonly width: number;
   private readonly height: number;
   private readonly tickMs: number;
 
-  private readonly tileGeometry: THREE.BoxGeometry;
+  private readonly tileGeometries = new Map<CoreTile, THREE.PlaneGeometry>();
   private readonly tileMeshes = new Map<CoreTile, THREE.InstancedMesh>();
   private readonly tileMaterials = new Map<CoreTile, THREE.MeshStandardMaterial>();
   private readonly exitMaterial: THREE.MeshStandardMaterial;
 
   private readonly playerMesh: THREE.Mesh;
-  private readonly playerMaterial: THREE.MeshStandardMaterial;
   private readonly playerLight: THREE.PointLight;
 
   private enemyMeshes: THREE.Mesh[] = [];
   private readonly amoebaMesh: THREE.InstancedMesh;
-  private readonly amoebaMaterial: THREE.MeshStandardMaterial;
 
   private readonly particles: Particle[] = [];
   private readonly liveMaterials = new Map<THREE.MeshBasicMaterial, number>();
@@ -93,7 +95,8 @@ export class CaveRenderer {
   private frameHandle = 0;
   private disposed = false;
 
-  constructor(container: HTMLElement, cave: Cave) {
+  constructor(container: HTMLElement, cave: Cave, atlas: Atlas) {
+    this.atlas = atlas;
     this.width = cave.width;
     this.height = cave.height;
     this.tickMs = cave.physics.tickMs > 0 ? cave.physics.tickMs : 150;
@@ -136,87 +139,40 @@ export class CaveRenderer {
     this.scene.add(this.playerLight);
 
     // ------------------------------------------------------------- tiles --
-    this.tileGeometry = new THREE.BoxGeometry(0.94, 0.94, TILE_DEPTH);
-    this.tileMaterials.set(
-      'Dirt',
-      new THREE.MeshStandardMaterial({ color: this.dirtColor, roughness: 0.95 }),
-    );
-    const boulderMaterial = new THREE.MeshStandardMaterial({
-      color: 0x9c8f7f,
-      roughness: 0.75,
-      metalness: 0.05,
-    });
-    this.tileMaterials.set('Boulder', boulderMaterial);
-    // A falling rock looks identical to its resting counterpart — the state is
-    // simulation-internal, not visual.
-    this.tileMaterials.set('FallingBoulder', boulderMaterial);
-    const diamondMaterial = new THREE.MeshStandardMaterial({
-      color: this.gemColor,
-      roughness: 0.15,
-      metalness: 0.35,
-      emissive: this.gemColor.clone(),
-      emissiveIntensity: 0.35,
-    });
-    this.tileMaterials.set('Diamond', diamondMaterial);
-    this.tileMaterials.set('FallingDiamond', diamondMaterial);
-    this.tileMaterials.set(
-      'Brick',
-      new THREE.MeshStandardMaterial({ color: new THREE.Color(cave.palette.wall), roughness: 0.9 }),
-    );
-    this.tileMaterials.set(
-      'Steel',
-      new THREE.MeshStandardMaterial({ color: 0x6e747c, roughness: 0.4, metalness: 0.85 }),
-    );
-    this.tileMaterials.set(
-      'Magic',
-      new THREE.MeshStandardMaterial({
-        color: 0xb06ee8,
-        roughness: 0.5,
-        emissive: 0x7a3fb8,
-        emissiveIntensity: 0.6,
-      }),
-    );
-    this.exitMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(cave.palette.exit),
-      roughness: 0.4,
-      emissive: new THREE.Color(cave.palette.exit),
-      emissiveIntensity: 0.05,
-    });
-    this.tileMaterials.set('Exit', this.exitMaterial);
-
+    // Every tile is a flat quad drawn with its atlas frame; the sprite is the
+    // art, so the material tints it white and keeps only the surface feel
+    // (roughness, metalness) and the glow (emissive) of the old materials.
     const capacity = this.width * this.height;
     for (const tile of TILE_TYPES) {
-      const material = this.tileMaterials.get(tile);
-      if (material === undefined) {
-        continue;
-      }
-      const mesh = new THREE.InstancedMesh(this.tileGeometry, material, capacity);
+      const geometry = quadForFrame(this.atlas, TILE_FRAME[tile], TILE_SIZE);
+      const material = this.tileMaterialFor(tile, cave);
+      this.tileGeometries.set(tile, geometry);
+      this.tileMaterials.set(tile, material);
+      const mesh = new THREE.InstancedMesh(geometry, material, capacity);
       mesh.count = 0;
       mesh.frustumCulled = false;
       this.scene.add(mesh);
       this.tileMeshes.set(tile, mesh);
     }
+    this.exitMaterial = this.tileMaterials.get('Exit') as THREE.MeshStandardMaterial;
 
     // ---------------------------------------------------------- entities --
-    this.playerMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(cave.palette.player),
-      roughness: 0.6,
-    });
     this.playerMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.8, 0.8, TILE_DEPTH + 0.1),
-      this.playerMaterial,
+      quadForFrame(this.atlas, 'miner', 0.9),
+      new THREE.MeshStandardMaterial({ map: this.atlas.texture, color: 0xffffff, roughness: 0.6 }),
     );
     this.scene.add(this.playerMesh);
 
-    this.amoebaMaterial = new THREE.MeshStandardMaterial({
-      color: this.amoebaColor,
-      roughness: 0.5,
-      emissive: this.amoebaColor.clone(),
-      emissiveIntensity: 0.4,
-    });
     this.amoebaMesh = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.9, 0.9, TILE_DEPTH * 0.8),
-      this.amoebaMaterial,
+      quadForFrame(this.atlas, 'amoeba', 0.9),
+      new THREE.MeshStandardMaterial({
+        map: this.atlas.texture,
+        color: 0xffffff,
+        roughness: 0.5,
+        emissive: this.amoebaColor.clone(),
+        emissiveMap: this.atlas.texture,
+        emissiveIntensity: 0.4,
+      }),
       capacity,
     );
     this.amoebaMesh.count = 0;
@@ -267,7 +223,8 @@ export class CaveRenderer {
     this.currentPlayer = player;
   }
 
-  /// Releases every GPU resource and stops the render loop.
+  /// Releases every GPU resource and stops the render loop. The atlas texture
+  /// and the frames it owns outlive the renderer (it is shared per page).
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.frameHandle);
@@ -293,6 +250,63 @@ export class CaveRenderer {
   }
 
   // ------------------------------------------------------------- internals --
+
+  /// The material of one tile type: the shared atlas map, tinted white (the
+  /// sprite is the art), with the surface feel and glow of the old materials.
+  private tileMaterialFor(tile: CoreTile, cave: Cave): THREE.MeshStandardMaterial {
+    const map = this.atlas.texture;
+    switch (tile) {
+      case 'Dirt':
+        return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.95 });
+      case 'Boulder':
+      case 'FallingBoulder':
+        return new THREE.MeshStandardMaterial({
+          map,
+          color: 0xffffff,
+          roughness: 0.75,
+          metalness: 0.05,
+        });
+      case 'Diamond':
+      case 'FallingDiamond':
+        return new THREE.MeshStandardMaterial({
+          map,
+          color: 0xffffff,
+          roughness: 0.15,
+          metalness: 0.35,
+          emissive: this.gemColor.clone(),
+          emissiveMap: map,
+          emissiveIntensity: 0.35,
+        });
+      case 'Brick':
+        return new THREE.MeshStandardMaterial({
+          map,
+          color: 0xffffff,
+          roughness: 0.9,
+        });
+      case 'Steel':
+        return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.4, metalness: 0.85 });
+      case 'Magic':
+        return new THREE.MeshStandardMaterial({
+          map,
+          color: 0xffffff,
+          roughness: 0.5,
+          emissive: new THREE.Color(0x7a3fb8),
+          emissiveMap: map,
+          emissiveIntensity: 0.6,
+        });
+      case 'Exit':
+        return new THREE.MeshStandardMaterial({
+          map,
+          color: 0xffffff,
+          roughness: 0.4,
+          emissive: new THREE.Color(cave.palette.exit),
+          emissiveMap: map,
+          emissiveIntensity: 0.05,
+        });
+      default:
+        throw new RangeError(`tile has no material: ${tile}`);
+    }
+  }
 
   /// The render loop: interpolates entities, advances particles and the
   /// camera, then draws. Runs at display rate (60+ FPS) between logic ticks.
@@ -376,14 +390,20 @@ export class CaveRenderer {
     this.previousEnemies = this.currentEnemies;
     this.currentEnemies = [];
     for (const enemy of snapshot.enemies) {
-      const color = enemy.kind === 'Firefly' ? this.fireflyColor : this.butterflyColor;
+      const isFirefly = enemy.kind === 'Firefly';
+      const color = isFirefly ? this.fireflyColor : this.butterflyColor;
       const material = new THREE.MeshStandardMaterial({
-        color,
+        map: this.atlas.texture,
+        color: 0xffffff,
         emissive: color.clone(),
+        emissiveMap: this.atlas.texture,
         emissiveIntensity: 0.7,
         roughness: 0.4,
       });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, TILE_DEPTH * 0.7), material);
+      const mesh = new THREE.Mesh(
+        quadForFrame(this.atlas, isFirefly ? 'firefly' : 'butterfly', 0.7),
+        material,
+      );
       const position = this.cellToWorld(enemy.pos.x, enemy.pos.y);
       mesh.position.copy(position);
       this.scene.add(mesh);
@@ -416,11 +436,12 @@ export class CaveRenderer {
     for (const event of events) {
       if (typeof event !== 'string' && 'TileMoved' in event) {
         const { from, to, tile } = event.TileMoved;
+        const geometry = this.tileGeometries.get(tile);
         const material = this.tileMaterials.get(tile);
-        if (material === undefined) {
+        if (geometry === undefined || material === undefined) {
           continue;
         }
-        const mesh = new THREE.Mesh(this.tileGeometry, material);
+        const mesh = new THREE.Mesh(geometry, material);
         const start = this.cellToWorld(from.x, from.y);
         const end = this.cellToWorld(to.x, to.y);
         mesh.position.copy(start);
@@ -448,7 +469,8 @@ export class CaveRenderer {
       } else if ('GemCollected' in event) {
         this.burst(event.GemCollected.at, this.gemColor, 12, 3.0);
       } else if ('Explosion' in event) {
-        const color = event.Explosion.kind === 'ToDiamonds' ? this.gemColor : new THREE.Color(0xff8c42);
+        const color =
+          event.Explosion.kind === 'ToDiamonds' ? this.gemColor : new THREE.Color(0xff8c42);
         this.burst(event.Explosion.at, color, 26, 4.2);
       } else if ('AmoebaGrew' in event) {
         this.burst(event.AmoebaGrew.at, this.amoebaColor, 5, 1.6);
