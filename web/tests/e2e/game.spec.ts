@@ -12,9 +12,9 @@ async function startCave(page: import('@playwright/test').Page, caveId: string):
 
 test('the menu lists the shipped cave catalog', async ({ page }) => {
   await page.goto('/');
-  // The shipped catalog: 2 BDCFF samples + 5 BDCFF set-one caves + 5 C64
-  // difficulty levels.
-  await expect(page.locator('.cave-list button')).toHaveCount(12);
+  // The shipped catalog: 2 BDCFF samples + 5 BDCFF set-one caves + 16 classic
+  // C64 caves at five difficulty levels each.
+  await expect(page.locator('.cave-list button')).toHaveCount(87);
   await expect(page.locator('.pack', { hasText: 'Classic C64 Caves' })).toBeVisible();
   await expect(page.locator('.pack', { hasText: 'BDCFF Caves' })).toBeVisible();
 });
@@ -53,7 +53,7 @@ test('Escape quits back to the menu', async ({ page }) => {
   await expect(page.locator('#menu')).toBeVisible();
   await expect(page.locator('#game')).toBeHidden();
   // The menu is still the live catalog.
-  await expect(page.locator('.cave-list button')).toHaveCount(12);
+  await expect(page.locator('.cave-list button')).toHaveCount(87);
 });
 
 test('Backspace self-destructs the run', async ({ page }) => {

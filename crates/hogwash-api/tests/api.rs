@@ -110,18 +110,19 @@ async fn lists_packs_and_caves() {
         .map(|pack| pack["packId"].as_str().expect("packId"))
         .collect();
     assert_eq!(pack_ids, ["bdcff", "c64-classic"]);
-    // 2 BDCFF samples + 5 BDCFF set-one caves + 5 C64 difficulty levels.
-    assert_eq!(body["caves"].as_array().expect("caves").len(), 12);
+    // 2 BDCFF samples + 5 BDCFF set-one caves + 16 classic C64 caves at five
+    // difficulty levels each.
+    assert_eq!(body["caves"].as_array().expect("caves").len(), 87);
 }
 
 #[tokio::test]
 async fn filters_caves_by_pack() {
     let mut app = app().await;
-    // The C64 pack: one cave at five difficulty levels.
+    // The C64 pack: the sixteen classic caves at five difficulty levels each.
     let response = send(&mut app, get("/api/v1/caves?pack=c64-classic")).await;
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_of(response).await;
-    assert_eq!(body["caves"].as_array().expect("caves").len(), 5);
+    assert_eq!(body["caves"].as_array().expect("caves").len(), 80);
     // The BDCFF pack: the two samples plus the five set-one caves.
     let response = send(&mut app, get("/api/v1/caves?pack=bdcff")).await;
     assert_eq!(response.status(), StatusCode::OK);
@@ -312,6 +313,34 @@ fn hold(dir: &'static str, from: u32, to: u32) -> Vec<(u32, &'static str)> {
     (from..=to).map(|tick| (tick, dir)).collect()
 }
 
+/// The input flags for one character of the solver's compact run encoding.
+fn input_json(ch: char) -> Value {
+    match ch {
+        'u' => json!({"up": true}),
+        'd' => json!({"down": true}),
+        'l' => json!({"left": true}),
+        'r' => json!({"right": true}),
+        'U' => json!({"up": true, "action": true}),
+        'D' => json!({"down": true, "action": true}),
+        'L' => json!({"left": true, "action": true}),
+        'R' => json!({"right": true, "action": true}),
+        _ => panic!("unknown run character {ch:?}"),
+    }
+}
+
+/// Decodes the solver's compact run encoding (see
+/// `crates/hogwash-api/examples/solve_cave.rs`) into replay inputs: one
+/// character per tick — `u d l r` moves, `U D L R` move+action snaps — with
+/// `-` (a wait) omitted, since ticks with no entry hold no input.
+fn parse_run(encoding: &str) -> Vec<Value> {
+    encoding
+        .chars()
+        .enumerate()
+        .filter(|(_, ch)| *ch != '-')
+        .map(|(tick, ch)| json!({"tick": tick, "input": input_json(ch)}))
+        .collect()
+}
+
 /// One recorded winning run of the shipped BDCFF set: the cave, the inputs,
 /// and the outcome the server must compute.
 struct SetOneRun {
@@ -398,189 +427,103 @@ async fn every_cave_in_the_new_set_is_completable() {
     }
 }
 
+/// One recorded winning run of a classic C64 cave, as emitted by
+/// the sweeping solver (`crates/hogwash-api/examples/solve_cave.rs`):
+/// the cave, the compact run encoding, and the outcome the server
+/// must recompute.
+struct C64Run {
+    cave_id: &'static str,
+    encoding: &'static str,
+    time_limit: u32,
+    score: u32,
+    gems: u16,
+    ticks: u32,
+}
+
 #[tokio::test]
-async fn cave_a_level_1_is_completable() {
-    // The playability proof for the faithful physics: Cave A level 1 — the
-    // level that looked impassable under the old unconditional crush rule —
-    // completes through the real, replay-verifying endpoint. A stationary
-    // boulder carried over the miner's head is supported; only a *falling*
-    // rock crushes. This input sequence was found by beam search on the
-    // fixed engine: 152 ticks, 16 gems against a quota of 12, exit reached.
-    // The winning input sequence exactly as the solver emitted it; parsing
-    // from a string keeps 152 entries out of the json! macro's recursion.
-    const REPLAY: &str = r#"[
-        {"tick": 0, "input": {"up": true}},
-        {"tick": 1, "input": {"right": true}},
-        {"tick": 2, "input": {"right": true}},
-        {"tick": 3, "input": {"right": true}},
-        {"tick": 4, "input": {"right": true}},
-        {"tick": 5, "input": {"right": true}},
-        {"tick": 6, "input": {"right": true}},
-        {"tick": 7, "input": {"right": true}},
-        {"tick": 8, "input": {"down": true}},
-        {"tick": 9, "input": {"down": true}},
-        {"tick": 10, "input": {"right": true}},
-        {"tick": 11, "input": {"right": true}},
-        {"tick": 12, "input": {"right": true}},
-        {"tick": 13, "input": {"right": true}},
-        {"tick": 14, "input": {"right": true}},
-        {"tick": 15, "input": {"down": true}},
-        {"tick": 16, "input": {"right": true}},
-        {"tick": 17, "input": {"right": true}},
-        {"tick": 18, "input": {"right": true}},
-        {"tick": 19, "input": {"right": true}},
-        {"tick": 20, "input": {"down": true}},
-        {"tick": 21, "input": {"right": true}},
-        {"tick": 22, "input": {"right": true}},
-        {"tick": 23, "input": {"right": true}},
-        {"tick": 24, "input": {"up": true, "action": true}},
-        {"tick": 25, "input": {"right": true}},
-        {"tick": 26, "input": {"up": true}},
-        {"tick": 27, "input": {"left": true, "action": true}},
-        {"tick": 28, "input": {"down": true}},
-        {"tick": 29, "input": {"right": true}},
-        {"tick": 30, "input": {"right": true}},
-        {"tick": 31, "input": {"right": true}},
-        {"tick": 32, "input": {"down": true}},
-        {"tick": 33, "input": {"right": true}},
-        {"tick": 34, "input": {"right": true}},
-        {"tick": 35, "input": {"right": true}},
-        {"tick": 36, "input": {"right": true}},
-        {"tick": 37, "input": {"right": true}},
-        {"tick": 38, "input": {"down": true}},
-        {"tick": 39, "input": {"down": true}},
-        {"tick": 40, "input": {"down": true}},
-        {"tick": 41, "input": {"left": true, "action": true}},
-        {"tick": 42, "input": {"down": true}},
-        {"tick": 43, "input": {"down": true}},
-        {"tick": 44, "input": {"right": true}},
-        {"tick": 45, "input": {"right": true}},
-        {"tick": 46, "input": {"down": true}},
-        {"tick": 47, "input": {"right": true}},
-        {"tick": 48, "input": {"right": true, "action": true}},
-        {"tick": 49, "input": {"down": true}},
-        {"tick": 50, "input": {"left": true}},
-        {"tick": 51, "input": {"left": true}},
-        {"tick": 52, "input": {"left": true}},
-        {"tick": 53, "input": {"left": true}},
-        {"tick": 54, "input": {"left": true}},
-        {"tick": 55, "input": {"left": true}},
-        {"tick": 56, "input": {"left": true}},
-        {"tick": 57, "input": {"up": true}},
-        {"tick": 58, "input": {"left": true}},
-        {"tick": 59, "input": {"left": true}},
-        {"tick": 60, "input": {"left": true}},
-        {"tick": 61, "input": {"left": true}},
-        {"tick": 62, "input": {"left": true}},
-        {"tick": 63, "input": {"left": true}},
-        {"tick": 64, "input": {"left": true, "action": true}},
-        {"tick": 65, "input": {"up": true}},
-        {"tick": 66, "input": {"right": true}},
-        {"tick": 67, "input": {"right": true}},
-        {"tick": 68, "input": {"right": true}},
-        {"tick": 69, "input": {"right": true}},
-        {"tick": 70, "input": {"right": true}},
-        {"tick": 71, "input": {"up": true}},
-        {"tick": 72, "input": {"right": true, "action": true}},
-        {"tick": 73, "input": {"up": true}},
-        {"tick": 74, "input": {"left": true}},
-        {"tick": 75, "input": {"left": true}},
-        {"tick": 76, "input": {"left": true}},
-        {"tick": 77, "input": {"left": true}},
-        {"tick": 78, "input": {"left": true}},
-        {"tick": 79, "input": {"left": true}},
-        {"tick": 80, "input": {"left": true}},
-        {"tick": 81, "input": {"left": true}},
-        {"tick": 82, "input": {"left": true}},
-        {"tick": 83, "input": {"left": true}},
-        {"tick": 84, "input": {"left": true}},
-        {"tick": 85, "input": {"left": true}},
-        {"tick": 86, "input": {"left": true}},
-        {"tick": 87, "input": {"up": true}},
-        {"tick": 88, "input": {"left": true}},
-        {"tick": 89, "input": {"left": true}},
-        {"tick": 90, "input": {"left": true}},
-        {"tick": 91, "input": {"left": true}},
-        {"tick": 92, "input": {"left": true}},
-        {"tick": 93, "input": {"down": true}},
-        {"tick": 94, "input": {"left": true}},
-        {"tick": 95, "input": {"left": true}},
-        {"tick": 96, "input": {"left": true}},
-        {"tick": 97, "input": {"left": true}},
-        {"tick": 98, "input": {"left": true}},
-        {"tick": 99, "input": {"down": true}},
-        {"tick": 100, "input": {"down": true}},
-        {"tick": 101, "input": {"left": true}},
-        {"tick": 102, "input": {"left": true}},
-        {"tick": 103, "input": {"down": true}},
-        {"tick": 104, "input": {"down": true}},
-        {"tick": 105, "input": {"right": true}},
-        {"tick": 106, "input": {"down": true}},
-        {"tick": 107, "input": {"down": true}},
-        {"tick": 108, "input": {"right": true}},
-        {"tick": 109, "input": {"right": true}},
-        {"tick": 110, "input": {"right": true}},
-        {"tick": 111, "input": {"right": true}},
-        {"tick": 112, "input": {"right": true}},
-        {"tick": 113, "input": {"right": true}},
-        {"tick": 114, "input": {"right": true}},
-        {"tick": 115, "input": {"right": true}},
-        {"tick": 116, "input": {"right": true}},
-        {"tick": 117, "input": {"right": true}},
-        {"tick": 118, "input": {"right": true}},
-        {"tick": 119, "input": {"right": true}},
-        {"tick": 120, "input": {"right": true}},
-        {"tick": 121, "input": {"right": true}},
-        {"tick": 122, "input": {"right": true}},
-        {"tick": 123, "input": {"down": true}},
-        {"tick": 124, "input": {"right": true}},
-        {"tick": 125, "input": {"right": true}},
-        {"tick": 126, "input": {"right": true}},
-        {"tick": 127, "input": {"right": true}},
-        {"tick": 128, "input": {"down": true}},
-        {"tick": 129, "input": {"right": true}},
-        {"tick": 130, "input": {"right": true}},
-        {"tick": 131, "input": {"right": true}},
-        {"tick": 132, "input": {"right": true}},
-        {"tick": 133, "input": {"right": true}},
-        {"tick": 134, "input": {"right": true}},
-        {"tick": 135, "input": {"right": true}},
-        {"tick": 136, "input": {"down": true}},
-        {"tick": 137, "input": {"down": true, "action": true}},
-        {"tick": 138, "input": {"right": true}},
-        {"tick": 139, "input": {"right": true}},
-        {"tick": 140, "input": {"right": true}},
-        {"tick": 141, "input": {"right": true}},
-        {"tick": 142, "input": {"right": true}},
-        {"tick": 143, "input": {"up": true}},
-        {"tick": 144, "input": {"up": true}},
-        {"tick": 145, "input": {"up": true}},
-        {"tick": 146, "input": {"right": true}},
-        {"tick": 147, "input": {"down": true}},
-        {"tick": 148, "input": {"right": true}},
-        {"tick": 149, "input": {"right": true}},
-        {"tick": 150, "input": {"right": true}},
-        {"tick": 151, "input": {"right": true}}
-    ]"#;
-    let inputs: Value = serde_json::from_str(REPLAY).expect("pinned Cave A replay");
+async fn c64_classic_caves_are_completable() {
+    // The playability proof for the faithful physics across the
+    // C64 catalog: six classic caves — A, B, C, D, E, and I —
+    // complete through the real, replay-verifying endpoint. Each
+    // input sequence was found by the solver's beam search (a
+    // sweep over widths, first completion wins) on the fixed
+    // engine; the server must recompute the same outcome. The
+    // other ten caves ship byte-exact from the original
+    // disassembly but are not yet solver-proven — see README.
+    let runs = [
+        C64Run {
+            cave_id: "c64-cave-01-level-1",
+            encoding: "urrrrrrrddrrrrrdrrrrdrrruruLddrrrdrrrrrdddLddrrdrRdlllllllullllllLurrrrruRulllllllllllllullllldlllllddllddrDl-rddrrrrrrrrrrrrrrrdrrrrrdrrrrrrdrrrrruuurdrrrr",
+            time_limit: 1000,
+            score: 165,
+            gems: 15,
+            ticks: 156,
+        },
+        C64Run {
+            cave_id: "c64-cave-02-level-1",
+            encoding: "ruuulllllldlDlLulllllldlllLdDurrurrrrrrrrrrrrrrrrrrrrrurRRldlluullluuuuurrrrrdrrrrrruuudududdddduuluuuddduudllluudddduuluuldudduddduulluluddduuudulluuuurrrrrurrdrdrruuudududddlduuluudddudulluudddulduudlluududdlduululdudddddduddddddddddudddluddduuuuuududddddluluuuudduddddurudruuuuruuuuuuuuuuuuududuldddrddddddddddududdddddlluuuuuddududdrdrrruuuulluuuuuuuuuuuddlruudlllrullluLLdrrrdrdrdddddddddddddlldd",
+            time_limit: 1000,
+            score: 200,
+            gems: 10,
+            ticks: 401,
+        },
+        C64Run {
+            cave_id: "c64-cave-03-level-1",
+            encoding: "dldLurrddrrdrddrrrrrrrdrdrruuuurrrurrrrrddrrdDurrrddrrdrruurR-luuuurruuuRdddllulllllDLrlullulldlDlldddddDuurdrrrdrddddrdddlDrrrrddrrddrDrurruuRRddlluuluulllllllllulldldlllDLrUrddlDLrrrdrdrrrrddrRuluullluullluulullluuullllluuulluuulLddlldddrd----ddrddrddrrrrddddDuulldlldllllluuullluuudldududururururuuuruururuullLLrrdrrrrrdrddddrrddrdrdrrrrrrrrrrrrdddrrrrdrrdrr",
+            time_limit: 1000,
+            score: 360,
+            gems: 24,
+            ticks: 361,
+        },
+        C64Run {
+            cave_id: "c64-cave-04-level-1",
+            encoding: "ddrddrdrdrrrrdrluddrrdllrrdrrrrrrdurlluu-dDlddrrururrrrurrrullrdRdrurdrDrrrurdruudruuuuullulluludRddrurdrdddddddddddddddrdrrrrrrr",
+            time_limit: 800,
+            score: 180,
+            gems: 36,
+            ticks: 129,
+        },
+        C64Run {
+            cave_id: "c64-cave-05-level-1",
+            encoding: "dddddddddrrrrrrrRdddrrdddLDrrrurdrrrluuuurUUddddddddrrrrrrrrrrrrrrrrrrrrrr",
+            time_limit: 1000,
+            score: 200,
+            gems: 4,
+            ticks: 74,
+        },
+        C64Run {
+            cave_id: "c64-cave-09-level-1",
+            encoding: "urrrrruuLLrruLRllURllDLruRuuRulllulldllrullllddRuurrrrrrrrrrrrrrdddrDrrddrrDuurLRluurrrdrrddduu-uLrrdrlDuururrRlldllllllllllddlllldldldldddddddrdrdrdrrrdrurrrrrdddlLulLuulllllluuuuuuullllllll",
+            time_limit: 1000,
+            score: 375,
+            gems: 75,
+            ticks: 191,
+        },
+    ];
     let mut app = app().await;
-    let body = json!({
-        "caveId": C64_CAVE,
-        "playerName": "Beam Solver",
-        "replay": {"inputs": inputs}
-    });
-    let response = send(&mut app, post_json("/api/v1/scores", body)).await;
-    assert_eq!(response.status(), StatusCode::CREATED);
-    let receipt = json_of(response).await;
-    assert_eq!(receipt["verified"], true);
-    assert_eq!(receipt["completed"], true);
-    assert_eq!(receipt["gemsCollected"], 16);
-    assert_eq!(receipt["ticksUsed"], 152);
-    // 12 gems at 10 points each (quota unmet at collection), then 4 more at
-    // the extra 15; C64 caves award no per-tick time bonus.
-    assert_eq!(receipt["score"], 180);
-    // CaveTime 150 s => 1000 ticks; the rest is reported back.
-    assert_eq!(receipt["timeRemainingTicks"], 1000 - 152);
+    for run in &runs {
+        let body = json!({
+            "caveId": run.cave_id,
+            "playerName": "Beam Solver",
+            "replay": {"inputs": parse_run(run.encoding)}
+        });
+        let response = send(&mut app, post_json("/api/v1/scores", body)).await;
+        assert_eq!(response.status(), StatusCode::CREATED, "{}", run.cave_id);
+        let receipt = json_of(response).await;
+        assert_eq!(receipt["verified"], true, "{}", run.cave_id);
+        assert_eq!(receipt["completed"], true, "{}", run.cave_id);
+        assert_eq!(receipt["score"], run.score, "{}", run.cave_id);
+        assert_eq!(receipt["gemsCollected"], run.gems, "{}", run.cave_id);
+        assert_eq!(receipt["ticksUsed"], run.ticks, "{}", run.cave_id);
+        // C64 caves award no per-tick time bonus; the rest of
+        // the time limit is reported back.
+        assert_eq!(
+            receipt["timeRemainingTicks"],
+            run.time_limit - run.ticks,
+            "{}",
+            run.cave_id
+        );
+    }
 }
 
 #[tokio::test]

@@ -162,6 +162,7 @@ hogwash/
 | — | Artist artwork: the placeholder atlas replaced with hand-drawn modern-retro pixel art; freestanding sprites are alpha cutouts (the renderer cuts at 50% alpha) | ✅ done (v0.9.1) |
 | — | Miner orientation and walk animation: twelve atlas frames (idle + two-phase walk per facing); the miner faces his last move and strides while moving | ✅ done (v0.10.0) |
 | — | Artist artwork for the miner's walk cycle + a fix: frame UVs are remapped from the base attribute, so repeated pose changes no longer compound | ✅ done (v0.10.1) |
+| — | C64 catalog deepening: the original's remaining fifteen caves (B–P), imported byte-exact from the disassembly listing — completing the sixteen-cave classic set (A–P); six caves pinned by verified completion replays, the other ten documented as imported-but-not-solver-proven; the four intermissions are documented and excluded | ✅ done (v0.11.0) |
 
 Each phase is committed, tagged and released before the next begins.
 
@@ -245,6 +246,23 @@ Playwright E2E smoke tests. `just ci` mirrors it locally.
   worked example in the disassembly documentation. `decode_cave` reproduces the
   full cave (fill → steel border → object commands → runnable
   `CaveDefinition`), verified against the documented worked example.
+- **The classic set** — all sixteen original caves (A–P) ship as
+  `caves/cave-*.c64`, byte-exact from the disassembly listing (sizes
+  cross-checked against its `cave_data_offsets` table), each served at its five
+  difficulty levels. The four intermissions (cave numbers 17–20) are excluded
+  by design: they are the original's transitional bonus screens, and two of
+  them contain no reachable diamonds at all — their quota can never be met —
+  so they do not fit the catalog's pick-a-cave, complete-it, reach-the-
+  leaderboard model. Six of the sixteen (A, B, C, D, E, and I) are
+  solver-proven: the API test suite re-verifies recorded winning replays —
+  found by the beam-search solver in
+  `crates/hogwash-api/examples/solve_cave.rs` — through the real
+  replay-verifying endpoint. The other ten are imported byte-exact but not
+  yet solver-proven: their winning strategies (firefly-maze navigation,
+  amoeba guidance, boulder-on-butterfly conversion) exceed the greedy beam's
+  planning ability, and the amoeba caves are structurally blocked because the
+  hidden RNG phase that drives amoeba growth is excluded from the solver's
+  state hash.
 
 ## License
 
