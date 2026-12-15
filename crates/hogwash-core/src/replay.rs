@@ -229,4 +229,21 @@ mod tests {
         let b = run_replay(&cave, &replay).unwrap();
         assert_eq!(a, b);
     }
+
+    #[test]
+    fn a_self_destruct_replay_ends_uncompleted() {
+        let cave = cave();
+        // Tick 0: the abort input — the run ends on the spot, uncompleted.
+        let replay = Replay::new(vec![ReplayInput::new(
+            0,
+            InputFlags {
+                self_destruct: true,
+                ..InputFlags::NONE
+            },
+        )]);
+        let outcome = run_replay(&cave, &replay).unwrap();
+        assert!(!outcome.completed);
+        assert_eq!(outcome.ticks, 1);
+        assert_eq!(outcome.gems_collected, 0);
+    }
 }

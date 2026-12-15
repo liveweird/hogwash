@@ -70,6 +70,8 @@ struct InputJson {
     right: bool,
     /// The action / fire button.
     action: bool,
+    /// The abort / self-destruct button.
+    self_destruct: bool,
 }
 
 // ---------------------------------------------------------------- session --
@@ -125,6 +127,7 @@ impl GameSession {
             left: input.left,
             right: input.right,
             action: input.action,
+            self_destruct: input.self_destruct,
         };
         Ok(())
     }
@@ -404,5 +407,24 @@ mod tests {
         // Extra steps after completion return an empty event stream.
         assert_eq!(session.step(), "[]");
         assert_eq!(session.tick(), 3);
+    }
+
+    #[test]
+    fn self_destruct_input_ends_the_run() {
+        let text = std::fs::read_to_string(caves_dir().join("bdcff-samples.bdcff")).unwrap();
+        let caves = parse_bdcff(&text).unwrap();
+        let sample = caves
+            .iter()
+            .find(|cave| cave.meta.id == "bdcff-sample-cave")
+            .unwrap();
+        let mut session = GameSession::try_new(&contract_cave_json(sample, "bdcff", text)).unwrap();
+        // The contract's camelCase `selfDestruct` flag ends the run on the
+        // spot: the miner detonates and the snapshot reports the failure.
+        session.try_apply_input(r#"{"selfDestruct":true}"#).unwrap();
+        session.step();
+        assert!(!session.is_running());
+        assert_eq!(session.tick(), 1);
+        let snapshot: serde_json::Value = serde_json::from_str(&session.snapshot()).unwrap();
+        assert_eq!(snapshot["status"], "Failed");
     }
 }

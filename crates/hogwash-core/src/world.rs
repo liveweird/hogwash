@@ -17,6 +17,8 @@ pub enum FailureCause {
     Enemy(EnemyKind),
     /// The time limit expired.
     Timeout,
+    /// The miner triggered the manual self-destruct (abort) input.
+    SelfDestruct,
 }
 
 /// How a run is progressing.

@@ -21,7 +21,11 @@
 //! the miner, enemies and amoeba are entities here rather than map codes:
 //!
 //! 1. **player** — apply this tick's [`InputFlags`]: move, dig, collect, push,
-//!    or snap; entering the open exit completes the run.
+//!    or snap; entering the open exit completes the run. The abort flag
+//!    (`self_destruct`) takes priority over everything else the tick holds:
+//!    the miner detonates in place (a 3x3 blast, steel immune) and the run
+//!    ends before any other phase runs — the manual self-destruct of the
+//!    1984 original, the escape from a soft-lock.
 //! 2. **enemies** — each firefly/butterfly detonates when the miner or amoeba
 //!    touches it, else wall-hugs one cell.
 //! 3. **physics** — a top-to-bottom, left-to-right grid scan moves falling and
@@ -144,11 +148,25 @@ impl Engine {
         let mut events = Vec::new();
         self.world.ticks_elapsed = self.world.ticks_elapsed.saturating_add(1);
 
-        self.step_player(input, &mut events);
-        self.step_enemies(&mut events);
-        self.step_physics(&mut events);
-        self.step_amoeba(&mut events);
-        self.step_quota_and_time(&mut events);
+        if input.self_destruct {
+            // The abort input ends the run on the spot: the miner detonates
+            // where he stands — the same 3x3 blast as any death, steel
+            // immune — and no other phase of this tick runs.
+            self.explode_3x3(
+                self.world.player.pos,
+                Tile::Empty,
+                ExplosionKind::ToEmpty,
+                &mut events,
+            );
+            self.world.status = RunStatus::Failed;
+            self.world.failure = Some(FailureCause::SelfDestruct);
+        } else {
+            self.step_player(input, &mut events);
+            self.step_enemies(&mut events);
+            self.step_physics(&mut events);
+            self.step_amoeba(&mut events);
+            self.step_quota_and_time(&mut events);
+        }
 
         if !self.world.is_running() {
             events.push(DeltaEvent::RunFinished {
@@ -920,6 +938,51 @@ mod tests {
         assert!(events
             .iter()
             .any(|e| matches!(e, DeltaEvent::PlayerMoved { .. })));
+    }
+
+    #[test]
+    fn self_destruct_ends_the_run() {
+        // The abort input detonates the miner in place: a 3x3 blast (steel
+        // immune) centred on his cell, the run failed, and the explosion is
+        // the tick's only event besides the finish marker.
+        let cave = test_cave(|g| {
+            g.set(Point::new(2, 1), Tile::Dirt).unwrap();
+            g.set(Point::new(2, 2), Tile::Steel).unwrap();
+        });
+        let mut engine = Engine::new(&cave);
+        let events = engine.step(InputFlags {
+            self_destruct: true,
+            ..InputFlags::NONE
+        });
+        assert_eq!(engine.world().status, RunStatus::Failed);
+        assert_eq!(engine.world().failure, Some(FailureCause::SelfDestruct));
+        // The blast cleared the dirt beside the miner but spared the steel.
+        assert_eq!(tile_at(&engine.world().grid, 2, 1), Tile::Empty);
+        assert_eq!(tile_at(&engine.world().grid, 2, 2), Tile::Steel);
+        assert!(events.iter().any(|e| matches!(
+            e,
+            DeltaEvent::Explosion { at, kind }
+                if *at == Point::new(1, 1) && *kind == ExplosionKind::ToEmpty
+        )));
+        assert_eq!(
+            events.last(),
+            Some(&DeltaEvent::RunFinished { completed: false })
+        );
+    }
+
+    #[test]
+    fn self_destruct_takes_priority_over_everything_else() {
+        // Held alongside a direction, the abort still wins: the miner dies
+        // where he stands and never moves.
+        let cave = test_cave(|_| {});
+        let mut engine = Engine::new(&cave);
+        engine.step(InputFlags {
+            right: true,
+            self_destruct: true,
+            ..InputFlags::NONE
+        });
+        assert_eq!(engine.world().player.pos, Point::new(1, 1));
+        assert_eq!(engine.world().failure, Some(FailureCause::SelfDestruct));
     }
 
     #[test]

@@ -486,13 +486,16 @@ components:
     InputFlags:
       type: object
       description: One tick's worth of player input. Holding `action` with a
-        direction enables snapping (dig/collect without moving).
+        direction enables snapping (dig/collect without moving). Holding
+        `selfDestruct` triggers the manual self-destruct — the miner
+        detonates in place and the run ends.
       properties:
         up: { type: boolean, default: false }
         down: { type: boolean, default: false }
         left: { type: boolean, default: false }
         right: { type: boolean, default: false }
         action: { type: boolean, default: false }
+        selfDestruct: { type: boolean, default: false }
       additionalProperties: false
 
     ReplayInput:

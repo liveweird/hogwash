@@ -105,6 +105,8 @@ export interface InputFlags {
   left?: boolean;
   right?: boolean;
   action?: boolean;
+  /** The abort button: the manual self-destruct — the miner detonates in place and the run ends. */
+  selfDestruct?: boolean;
 }
 
 export interface ReplayInput {

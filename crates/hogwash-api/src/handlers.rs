@@ -416,6 +416,7 @@ fn core_input_of(input: &InputFlags) -> hogwash_core::InputFlags {
         left: input.left,
         right: input.right,
         action: input.action,
+        self_destruct: input.self_destruct,
     }
 }
 

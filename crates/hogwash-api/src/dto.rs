@@ -263,6 +263,9 @@ pub struct InputFlags {
     pub right: bool,
     /// The action / fire button: enables snapping with a direction.
     pub action: bool,
+    /// The abort button: the manual self-destruct — the miner detonates in
+    /// place and the run ends, whatever else the tick holds.
+    pub self_destruct: bool,
 }
 
 /// `POST /api/v1/scores` response.

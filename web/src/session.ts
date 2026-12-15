@@ -44,6 +44,7 @@ const KEY_FLAGS: ReadonlyMap<string, keyof InputFlags> = new Map([
   ['KeyZ', 'action'],
   ['KeyX', 'action'],
   ['Space', 'action'],
+  ['Backspace', 'selfDestruct'],
 ]);
 
 /// Whether a keyboard `code` drives the game at all.
@@ -65,7 +66,9 @@ export function flagsFromHeld(codes: ReadonlySet<string>): InputFlags {
 
 /// Whether an input holds any button at all.
 export function hasAnyFlag(flags: InputFlags): boolean {
-  return Boolean(flags.up || flags.down || flags.left || flags.right || flags.action);
+  return Boolean(
+    flags.up || flags.down || flags.left || flags.right || flags.action || flags.selfDestruct,
+  );
 }
 
 /// Options for a [`GameRunner`].

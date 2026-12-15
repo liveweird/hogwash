@@ -602,6 +602,28 @@ async fn rejects_an_incomplete_run_and_persists_nothing() {
 }
 
 #[tokio::test]
+async fn a_self_destruct_replay_is_rejected_as_incomplete() {
+    let mut app = app().await;
+    // The abort input detonates the miner on the spot: the run ends
+    // uncompleted, so the submission is rejected like any other failed run
+    // and nothing is persisted. The flag itself flows through the wire —
+    // the server understood `selfDestruct` and replayed the detonation.
+    let body = json!({
+        "caveId": SAMPLE_CAVE,
+        "playerName": "Abort",
+        "replay": {"inputs": [
+            {"tick": 0, "input": {"selfDestruct": true}},
+        ]}
+    });
+    let response = send(&mut app, post_json("/api/v1/scores", body)).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = json_of(response).await;
+    assert_eq!(body["error"]["code"], "replay_invalid");
+    let board = json_of(send(&mut app, get(&format!("/api/v1/scores/{SAMPLE_CAVE}"))).await).await;
+    assert_eq!(board["entries"].as_array().expect("entries").len(), 0);
+}
+
+#[tokio::test]
 async fn rejects_an_unsorted_replay() {
     let mut app = app().await;
     let body = json!({

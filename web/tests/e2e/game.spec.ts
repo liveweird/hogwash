@@ -56,6 +56,17 @@ test('Escape quits back to the menu', async ({ page }) => {
   await expect(page.locator('.cave-list button')).toHaveCount(12);
 });
 
+test('Backspace self-destructs the run', async ({ page }) => {
+  await page.goto('/');
+  await startCave(page, 'bdcff-sample-cave');
+  // The abort input detonates the miner on the spot: the run-end overlay
+  // reports the failure and nothing is submitted — only verified
+  // completions ever reach the leaderboard.
+  await page.keyboard.down('Backspace');
+  await expect(page.locator('#overlay h2')).toHaveText('Run failed');
+  await page.keyboard.up('Backspace');
+});
+
 test('a verified completion badges the cave in the menu', async ({ page }) => {
   await page.goto('/');
   await startCave(page, 'bdcff-sample-cave');

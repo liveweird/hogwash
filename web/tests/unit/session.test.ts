@@ -68,6 +68,7 @@ describe('input mapping', () => {
     expect(flagsFromHeld(new Set(['KeyD']))).toEqual({ right: true });
     expect(flagsFromHeld(new Set(['Space']))).toEqual({ action: true });
     expect(flagsFromHeld(new Set(['KeyZ']))).toEqual({ action: true });
+    expect(flagsFromHeld(new Set(['Backspace']))).toEqual({ selfDestruct: true });
   });
 
   it('combines held keys and ignores unknown ones', () => {
@@ -80,6 +81,7 @@ describe('input mapping', () => {
   it('detects empty inputs', () => {
     expect(hasAnyFlag({})).toBe(false);
     expect(hasAnyFlag({ action: true })).toBe(true);
+    expect(hasAnyFlag({ selfDestruct: true })).toBe(true);
   });
 });
 
