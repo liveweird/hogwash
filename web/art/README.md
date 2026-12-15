@@ -3,7 +3,8 @@
 Two files are the game's entire visual vocabulary:
 
 - **`sprites.png`** — the sheet: a clean grid of 32×32-pixel frames
-  (4 columns × 3 rows = 128×96 px), RGBA.
+  (8 columns × 4 rows = 256×128 px), RGBA. The last rows carry empty cells on
+  purpose: room for frames added later without moving anything that exists.
 - **`sprites.json`** — the manifest: every frame's stable ID and its
   rectangle on the sheet.
 
@@ -14,7 +15,7 @@ comes from.
 ## Editing the art
 
 1. Open `sprites.png` in a pixel editor and redraw the frames **in place**.
-2. Keep the sheet's dimensions (128×96) and grid (4 columns of 32 px cells)
+2. Keep the sheet's dimensions (256×128) and grid (8 columns of 32 px cells)
    unless you also update `sprites.json` — see *Changing the layout* below.
 3. Frame IDs are the contract: never rename or reorder them. The renderer
    references frames by ID, and the manifest is validated at load time.
@@ -39,10 +40,25 @@ away from the frame edge and the art survives any filtering.
 | `steel`      | Indestructible wall                                     |
 | `magic`      | Magic wall (transforms; the renderer glows it)          |
 | `exit`       | The exit door (glows when open)                         |
-| `miner`      | The player                                              |
 | `amoeba`     | The amoeba colony                                       |
 | `firefly`    | Enemy — blasts to *empty* on contact                    |
 | `butterfly`  | Enemy — blasts to *diamonds* on contact                 |
+
+The miner is twelve frames: an idle per facing, plus a two-phase walk cycle
+per facing (`_0` is the stride with legs apart, `_1` the passing pose). The
+renderer picks the frame from the direction of the last move and animates the
+cycle while he walks; `miner_idle_down` is shown before the first move.
+
+| ID                              | What it is                          |
+|---------------------------------|-------------------------------------|
+| `miner_idle_down`               | Standing, facing the camera         |
+| `miner_idle_up`                 | Standing, facing away               |
+| `miner_idle_left`               | Standing, profile facing left       |
+| `miner_idle_right`              | Standing, profile facing right      |
+| `miner_walk_down_0` / `_1`      | Walking towards the camera          |
+| `miner_walk_up_0` / `_1`        | Walking away                        |
+| `miner_walk_left_0` / `_1`      | Walking left                        |
+| `miner_walk_right_0` / `_1`     | Walking right                       |
 
 The falling forms of the rocks deliberately reuse the resting art: the
 state is simulation-internal, not visual (as in the 1984 original).
@@ -69,9 +85,10 @@ The renderer reads the layout from the manifest, so frame size and column
 count are not hard-coded — but the manifest must stay self-consistent:
 
 - `width = columns × frameSize`
-- `height = ceil(frames ÷ columns) × frameSize`
+- `height` a whole number of rows of `frameSize`, at least
+  `ceil(frames ÷ columns)` rows — trailing empty cells are allowed
 - every frame rectangle inside the sheet, no two overlapping
 
 If you change the layout, update `sprites.json` to match the new PNG (and
 `scripts/gen-sprites.mjs` if you want the generator to keep up). The safest
-path, though: keep the 32×32 / 4-column layout and only redraw pixels.
+path, though: keep the 32×32 / 8-column layout and only redraw pixels.

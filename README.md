@@ -160,6 +160,7 @@ hogwash/
 | — | Input smoothing (sub-tick taps are latched, never dropped) + the butterfly strike now blasts to diamonds, per the original's `check_hit_enemy` | ✅ done (v0.8.2) |
 | — | Sprite-atlas pipeline: an artist-editable sheet (`web/art/sprites.png` + a manifest of stable frame IDs, placeholder art generated deterministically) replaces the renderer's coloured boxes with lit textured quads | ✅ done (v0.9.0) |
 | — | Artist artwork: the placeholder atlas replaced with hand-drawn modern-retro pixel art; freestanding sprites are alpha cutouts (the renderer cuts at 50% alpha) | ✅ done (v0.9.1) |
+| — | Miner orientation and walk animation: twelve atlas frames (idle + two-phase walk per facing); the miner faces his last move and strides while moving | ✅ done (v0.10.0) |
 
 Each phase is committed, tagged and released before the next begins.
 

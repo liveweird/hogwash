@@ -6,15 +6,21 @@
 // Run:  node scripts/gen-sprites.mjs
 // It rewrites art/sprites.png and art/sprites.json deterministically (the noise
 // is seeded), so the output is stable across regenerations.
+//
+// WARNING: this overwrites the shipped artwork. Run it only before real art
+// exists (see art/README.md).
 
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/// Pixel size of one frame, and the sheet's column count.
+/// Pixel size of one frame, the sheet's column count, and its row count. The
+/// sheet keeps a few trailing empty cells on purpose: room for frames the
+/// artist adds later without moving anything that exists.
 const FRAME = 32;
-const COLUMNS = 4;
+const COLUMNS = 8;
+const SHEET_ROWS = 4;
 
 /// The frame IDs, in sheet order (row-major). This list is the contract: the
 /// renderer references these IDs, and an artist must not rename or reorder them.
@@ -26,10 +32,21 @@ const FRAMES = [
   'steel',
   'magic',
   'exit',
-  'miner',
   'amoeba',
   'firefly',
   'butterfly',
+  'miner_idle_down',
+  'miner_idle_up',
+  'miner_idle_left',
+  'miner_idle_right',
+  'miner_walk_down_0',
+  'miner_walk_down_1',
+  'miner_walk_up_0',
+  'miner_walk_up_1',
+  'miner_walk_left_0',
+  'miner_walk_left_1',
+  'miner_walk_right_0',
+  'miner_walk_right_1',
 ];
 
 // ---------------------------------------------------------------- drawing --
@@ -145,6 +162,68 @@ const C = {
   insectBody: hex(0x2d2d3a),
 };
 
+/// Paints the miner for one facing and leg pose. `legs` is 'together' (idle /
+/// pass pose) or 'apart' (the contact pose of the walk cycle). The side
+/// views are profiles; 'right' mirrors 'left'.
+function paintMiner(c, facing, legs) {
+  const side = facing === 'left' || facing === 'right';
+  const mirror = facing === 'right';
+  // Horizontal placement: `x` is measured from the facing edge, so the same
+  // code draws both profiles.
+  const mx = (x, w) => (mirror ? FRAME - x - w : x);
+
+  // Helmet dome.
+  c.rect(mx(11, 10), 3, 10, 4, C.helmet);
+  c.rect(mx(11, 10), 3, 10, 1, C.helmetDark);
+  if (side) {
+    // The brim sticks out towards the facing direction.
+    c.rect(mx(8, 4), 6, 4, 2, C.helmet);
+    // A profile face: one eye, towards the brim.
+    c.rect(mx(12, 7), 7, 7, 6, C.face);
+    c.px(mx(13, 1), 9, C.insectBody);
+    // One visible arm, hanging in the middle of the body.
+    c.rect(mx(12, 9), 13, 9, 9, C.body);
+    c.rect(mx(14, 4), 14, 4, 7, C.bodyDark);
+  } else if (facing === 'down') {
+    // A front view: two eyes under the brim.
+    c.rect(12, 7, 8, 6, C.face);
+    c.px(14, 9, C.insectBody);
+    c.px(17, 9, C.insectBody);
+    c.rect(11, 13, 10, 9, C.body);
+    c.rect(11, 13, 3, 9, C.bodyDark);
+  } else {
+    // A back view: the helmet covers the head, no face.
+    c.rect(12, 7, 8, 6, C.helmetDark);
+    c.rect(11, 13, 10, 9, C.body);
+    c.rect(18, 13, 3, 9, C.bodyDark);
+  }
+
+  // Legs and feet.
+  if (legs === 'apart') {
+    if (side) {
+      c.rect(mx(11, 3), 22, 3, 6, C.boots);
+      c.rect(mx(17, 3), 22, 3, 6, C.boots);
+      c.rect(mx(10, 4), 27, 4, 2, C.boots);
+      c.rect(mx(17, 4), 27, 4, 2, C.boots);
+    } else {
+      c.rect(10, 22, 3, 6, C.boots);
+      c.rect(19, 22, 3, 6, C.boots);
+      c.rect(9, 27, 4, 2, C.boots);
+      c.rect(19, 27, 4, 2, C.boots);
+    }
+  } else {
+    if (side) {
+      c.rect(mx(13, 5), 22, 5, 6, C.boots);
+      c.rect(mx(12, 6), 27, 6, 2, C.boots);
+    } else {
+      c.rect(13, 22, 3, 6, C.boots);
+      c.rect(16, 22, 3, 6, C.boots);
+      c.rect(12, 27, 4, 2, C.boots);
+      c.rect(16, 27, 4, 2, C.boots);
+    }
+  }
+}
+
 /// Each painter draws one 32x32 frame. They are deliberately simple, readable
 /// placeholders — the external artist's replacements own the final look.
 const PAINTERS = {
@@ -248,21 +327,6 @@ const PAINTERS = {
     c.rect(6, 6, FRAME - 12, 2, C.exitGlow); // lit lintel
   },
 
-  miner(c) {
-    // Rockford: helmet, face, body, boots — a compact standing figure.
-    c.rect(11, 4, 10, 4, C.helmet); // helmet
-    c.rect(11, 4, 10, 1, C.helmetDark);
-    c.rect(12, 8, 8, 5, C.face); // face
-    c.px(13, 10, C.insectBody); // eye
-    c.px(18, 10, C.insectBody);
-    c.rect(11, 13, 10, 9, C.body); // body
-    c.rect(11, 13, 3, 9, C.bodyDark); // shaded arm
-    c.rect(12, 22, 3, 5, C.boots); // legs
-    c.rect(17, 22, 3, 5, C.boots);
-    c.rect(11, 27, 4, 2, C.boots); // feet
-    c.rect(17, 27, 4, 2, C.boots);
-  },
-
   amoeba(c) {
     // An irregular green blob with a darker nucleus.
     const rand = rng(31);
@@ -302,13 +366,51 @@ const PAINTERS = {
     c.px(10, 12, C.white); // wing dots
     c.px(21, 12, C.white);
   },
+
+  // The miner: one idle and two walk poses per facing.
+  miner_idle_down(c) {
+    paintMiner(c, 'down', 'together');
+  },
+  miner_idle_up(c) {
+    paintMiner(c, 'up', 'together');
+  },
+  miner_idle_left(c) {
+    paintMiner(c, 'left', 'together');
+  },
+  miner_idle_right(c) {
+    paintMiner(c, 'right', 'together');
+  },
+  miner_walk_down_0(c) {
+    paintMiner(c, 'down', 'apart');
+  },
+  miner_walk_down_1(c) {
+    paintMiner(c, 'down', 'together');
+  },
+  miner_walk_up_0(c) {
+    paintMiner(c, 'up', 'apart');
+  },
+  miner_walk_up_1(c) {
+    paintMiner(c, 'up', 'together');
+  },
+  miner_walk_left_0(c) {
+    paintMiner(c, 'left', 'apart');
+  },
+  miner_walk_left_1(c) {
+    paintMiner(c, 'left', 'together');
+  },
+  miner_walk_right_0(c) {
+    paintMiner(c, 'right', 'apart');
+  },
+  miner_walk_right_1(c) {
+    paintMiner(c, 'right', 'together');
+  },
 };
 
 // ------------------------------------------------------------------ sheet --
 
 /// Builds the sprite sheet pixels and its manifest. Pure — no I/O.
 export function buildSheet() {
-  const rows = Math.ceil(FRAMES.length / COLUMNS);
+  const rows = Math.max(SHEET_ROWS, Math.ceil(FRAMES.length / COLUMNS));
   const width = COLUMNS * FRAME;
   const height = rows * FRAME;
   const pixels = new Uint8Array(width * height * 4);

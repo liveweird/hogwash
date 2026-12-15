@@ -41,11 +41,32 @@ export const REQUIRED_FRAMES: readonly string[] = [
   'steel',
   'magic',
   'exit',
-  'miner',
   'amoeba',
   'firefly',
   'butterfly',
+  'miner_idle_down',
+  'miner_idle_up',
+  'miner_idle_left',
+  'miner_idle_right',
+  'miner_walk_down_0',
+  'miner_walk_down_1',
+  'miner_walk_up_0',
+  'miner_walk_up_1',
+  'miner_walk_left_0',
+  'miner_walk_left_1',
+  'miner_walk_right_0',
+  'miner_walk_right_1',
 ];
+
+/// The four grid directions the miner can face.
+export type MinerFacing = 'down' | 'up' | 'left' | 'right';
+
+/// The frame ID for the miner in one facing and pose: the idle frame while
+/// standing, or the given phase of the walk cycle while moving. The walk cycle
+/// has two phases; the phase wraps.
+export function minerFrameId(facing: MinerFacing, walking: boolean, walkPhase: number): string {
+  return walking ? `miner_walk_${facing}_${walkPhase % 2}` : `miner_idle_${facing}`;
+}
 
 /// Which frame each tile draws. The falling forms of the rocks reuse their
 /// resting art — the state is simulation-internal, not visual (as in the
@@ -118,8 +139,10 @@ export function validateManifest(manifest: AtlasManifest): void {
     throw new Error(`atlas manifest: width ${width} != columns*frameSize ${columns * frameSize}`);
   }
   const rows = Math.ceil(frames.length / columns);
-  if (height !== rows * frameSize) {
-    throw new Error(`atlas manifest: height ${height} != ${rows} rows * ${frameSize}`);
+  if (height % frameSize !== 0 || height < rows * frameSize) {
+    throw new Error(
+      `atlas manifest: height ${height} is not a multiple of ${frameSize} covering at least ${rows} rows`,
+    );
   }
   const byId = new Map<string, AtlasFrame>();
   for (const frame of frames) {

@@ -9,8 +9,15 @@
 
 import * as THREE from 'three';
 
-import { TILE_FRAME, quadForFrame, type Atlas } from './atlas';
-import type { Cave, CoreDeltaEvent, CoreSnapshot, CoreTile } from './types';
+import {
+  TILE_FRAME,
+  applyFrameUv,
+  minerFrameId,
+  quadForFrame,
+  type Atlas,
+  type MinerFacing,
+} from './atlas';
+import type { Cave, CoreDeltaEvent, CorePoint, CoreSnapshot, CoreTile } from './types';
 
 /// The world size of a tile quad: a touch smaller than the cell, so the cave
 /// reads as a grid of distinct sprites.
@@ -20,6 +27,9 @@ const TILE_SIZE = 0.94;
 /// writes and instance batching while discarding each frame's transparent
 /// background.
 const SPRITE_ALPHA_TEST = 0.5;
+
+/// How long one frame of the miner's walk cycle is shown, in milliseconds.
+const WALK_FRAME_MS = 220;
 
 /// The tile types that occupy a grid cell (Empty is "nothing drawn"). The
 /// falling forms of the rocks draw their resting frame — the state is
@@ -71,7 +81,17 @@ export class CaveRenderer {
   private readonly exitMaterial: THREE.MeshStandardMaterial;
 
   private readonly playerMesh: THREE.Mesh;
+  private readonly playerGeometry: THREE.PlaneGeometry;
   private readonly playerLight: THREE.PointLight;
+
+  /// The miner's presentation state: the direction he last moved in, whether
+  /// he is striding, the walk clock, and the frame currently drawn (so the
+  /// UVs are only rewritten when the frame actually changes).
+  private playerFrame = 'miner_idle_down';
+  private facing: MinerFacing = 'down';
+  private walking = false;
+  private walkClockMs = 0;
+  private previousCell: CorePoint | null = null;
 
   private enemyMeshes: THREE.Mesh[] = [];
   private readonly amoebaMesh: THREE.InstancedMesh;
@@ -162,8 +182,9 @@ export class CaveRenderer {
     this.exitMaterial = this.tileMaterials.get('Exit') as THREE.MeshStandardMaterial;
 
     // ---------------------------------------------------------- entities --
+    this.playerGeometry = quadForFrame(this.atlas, minerFrameId('down', false, 0), 0.9);
     this.playerMesh = new THREE.Mesh(
-      quadForFrame(this.atlas, 'miner', 0.9),
+      this.playerGeometry,
       new THREE.MeshStandardMaterial({
         map: this.atlas.texture,
         color: 0xffffff,
@@ -222,6 +243,20 @@ export class CaveRenderer {
 
     this.spawnAnimations(events);
     this.spawnParticles(events);
+
+    // Orientation and the walk cycle follow the last move: the miner faces
+    // the direction he moved in and strides while he moves.
+    const cell = snapshot.player.pos;
+    const moved =
+      this.previousCell !== null &&
+      (cell.x !== this.previousCell.x || cell.y !== this.previousCell.y);
+    if (moved && this.previousCell !== null) {
+      const dx = cell.x - this.previousCell.x;
+      const dy = cell.y - this.previousCell.y;
+      this.facing = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
+    }
+    this.walking = moved;
+    this.previousCell = { x: cell.x, y: cell.y };
 
     const player = this.cellToWorld(snapshot.player.pos.x, snapshot.player.pos.y);
     if (this.firstTick) {
@@ -349,6 +384,19 @@ export class CaveRenderer {
     // The miner glides between the tick's endpoints.
     this.playerMesh.position.lerpVectors(this.previousPlayer, this.currentPlayer, alpha);
     this.playerLight.position.set(this.playerMesh.position.x, this.playerMesh.position.y, 2.5);
+
+    // The walk cycle advances on real time while he moves; standing still
+    // freezes it back to the idle frame for his facing.
+    this.walkClockMs = this.walking ? this.walkClockMs + delta * 1000 : 0;
+    const frameId = minerFrameId(
+      this.facing,
+      this.walking,
+      Math.floor(this.walkClockMs / WALK_FRAME_MS),
+    );
+    if (frameId !== this.playerFrame) {
+      this.playerFrame = frameId;
+      applyFrameUv(this.playerGeometry, this.atlas.uvFor(frameId));
+    }
 
     // Enemies glide too, but only while their count is stable — an explosion
     // changes it, and then they snap (the snapshot is always the truth).

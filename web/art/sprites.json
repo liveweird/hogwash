@@ -1,8 +1,8 @@
 {
   "frameSize": 32,
-  "columns": 4,
-  "width": 128,
-  "height": 96,
+  "columns": 8,
+  "width": 256,
+  "height": 128,
   "frames": [
     {
       "id": "dirt",
@@ -34,49 +34,126 @@
     },
     {
       "id": "steel",
+      "x": 128,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "magic",
+      "x": 160,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "exit",
+      "x": 192,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "amoeba",
+      "x": 224,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "firefly",
       "x": 0,
       "y": 32,
       "width": 32,
       "height": 32
     },
     {
-      "id": "magic",
+      "id": "butterfly",
       "x": 32,
       "y": 32,
       "width": 32,
       "height": 32
     },
     {
-      "id": "exit",
+      "id": "miner_idle_down",
       "x": 64,
       "y": 32,
       "width": 32,
       "height": 32
     },
     {
-      "id": "miner",
+      "id": "miner_idle_up",
       "x": 96,
       "y": 32,
       "width": 32,
       "height": 32
     },
     {
-      "id": "amoeba",
+      "id": "miner_idle_left",
+      "x": 128,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "miner_idle_right",
+      "x": 160,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "miner_walk_down_0",
+      "x": 192,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "miner_walk_down_1",
+      "x": 224,
+      "y": 32,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "miner_walk_up_0",
       "x": 0,
       "y": 64,
       "width": 32,
       "height": 32
     },
     {
-      "id": "firefly",
+      "id": "miner_walk_up_1",
       "x": 32,
       "y": 64,
       "width": 32,
       "height": 32
     },
     {
-      "id": "butterfly",
+      "id": "miner_walk_left_0",
       "x": 64,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "miner_walk_left_1",
+      "x": 96,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "miner_walk_right_0",
+      "x": 128,
+      "y": 64,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "miner_walk_right_1",
+      "x": 160,
       "y": 64,
       "width": 32,
       "height": 32

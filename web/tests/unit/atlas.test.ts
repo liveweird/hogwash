@@ -9,9 +9,11 @@ import {
   REQUIRED_FRAMES,
   TILE_FRAME,
   frameUv,
+  minerFrameId,
   validateManifest,
   type AtlasFrame,
   type AtlasManifest,
+  type MinerFacing,
 } from '../../src/atlas';
 
 const sheet = manifest as AtlasManifest;
@@ -60,6 +62,42 @@ describe('atlas manifest contract', () => {
     expect(() => validateManifest({ ...sheet, width: 129 })).toThrow(
       /width 129 != columns\*frameSize/,
     );
+  });
+});
+
+describe('miner frames', () => {
+  it('maps every facing and pose to a frame on the sheet', () => {
+    const facings: MinerFacing[] = ['down', 'up', 'left', 'right'];
+    for (const facing of facings) {
+      expect(sheet.frames.some((f) => f.id === minerFrameId(facing, false, 0))).toBe(true);
+      for (const phase of [0, 1]) {
+        expect(sheet.frames.some((f) => f.id === minerFrameId(facing, true, phase))).toBe(true);
+      }
+    }
+  });
+
+  it('alternates the two walk phases and wraps', () => {
+    expect(minerFrameId('left', true, 0)).toBe('miner_walk_left_0');
+    expect(minerFrameId('left', true, 1)).toBe('miner_walk_left_1');
+    expect(minerFrameId('left', true, 2)).toBe('miner_walk_left_0');
+  });
+
+  it('holds the idle frame of the facing while standing', () => {
+    expect(minerFrameId('down', false, 1)).toBe('miner_idle_down');
+    expect(minerFrameId('up', false, 0)).toBe('miner_idle_up');
+  });
+});
+
+describe('sheet layout room', () => {
+  it('keeps trailing empty cells as room for future frames', () => {
+    // 22 frames on 8 columns need 3 rows; the shipped sheet keeps 4.
+    expect(sheet.columns).toBe(8);
+    expect(sheet.height).toBe(4 * sheet.frameSize);
+    expect(() => validateManifest(sheet)).not.toThrow();
+  });
+
+  it('rejects a height that is not a whole number of rows', () => {
+    expect(() => validateManifest({ ...sheet, height: 100 })).toThrow(/not a multiple of 32/);
   });
 });
 
