@@ -443,12 +443,12 @@ struct C64Run {
 #[tokio::test]
 async fn c64_classic_caves_are_completable() {
     // The playability proof for the faithful physics across the
-    // C64 catalog: six classic caves — A, B, C, D, E, and I —
+    // C64 catalog: seven classic caves — A, B, C, D, E, I, and J —
     // complete through the real, replay-verifying endpoint. Each
     // input sequence was found by the solver's beam search (a
     // sweep over widths, first completion wins) on the fixed
     // engine; the server must recompute the same outcome. The
-    // other ten caves ship byte-exact from the original
+    // other nine caves ship byte-exact from the original
     // disassembly but are not yet solver-proven — see README.
     let runs = [
         C64Run {
@@ -498,6 +498,14 @@ async fn c64_classic_caves_are_completable() {
             score: 375,
             gems: 75,
             ticks: 191,
+        },
+        C64Run {
+            cave_id: "c64-cave-10-level-1",
+            encoding: "ddddddrrRllllLrruullllLrrrrrrrrRlllluullllllLrrrrrrrrrrrrrlllllllddddllldurrruurrrrrDlllllddlllddddddrrrrrRllllluuuuuududurrruuudllllldududududdduuurrrrruuuurrllddduuudududurrrrrrrrrddrruullllllllllldududurrrrrrrrrdddrrrruulullllllllllllrrrrrrrrrddddduuurruulllllllllllLddddlllllddddddddddrrrrrrrrrRllllllllluuuuuuuuuudududududududududududududududududududurrrrruuuududududududududududududududududududududududududududulllllllrrrrrrrrrrrlllldududududdduuudududdlllllllllrrrrrrrrrddddllldurrruuuullllllllldddddddddddDuuuuuuuuuuudududududududurrrrrrrrruul-lr-----rrrrrrrr-lrrrdddddddrddddddddddddrrrrrrrrrrrrrrrr",
+            time_limit: 1000,
+            score: 300,
+            gems: 12,
+            ticks: 608,
         },
     ];
     let mut app = app().await;

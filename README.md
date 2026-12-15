@@ -255,16 +255,17 @@ Playwright E2E smoke tests. `just ci` mirrors it locally.
   by design: they are the original's transitional bonus screens, and two of
   them contain no reachable diamonds at all — their quota can never be met —
   so they do not fit the catalog's pick-a-cave, complete-it, reach-the-
-  leaderboard model. Six of the sixteen (A, B, C, D, E, and I) are
+  leaderboard model. Seven of the sixteen (A, B, C, D, E, I, and J) are
   solver-proven: the API test suite re-verifies recorded winning replays —
   found by the beam-search solver in
   `crates/hogwash-api/examples/solve_cave.rs` — through the real
-  replay-verifying endpoint. The other ten are imported byte-exact but not
+  replay-verifying endpoint. The other nine are imported byte-exact but not
   yet solver-proven: their winning strategies (firefly-maze navigation,
   amoeba guidance, boulder-on-butterfly conversion) exceed the greedy beam's
-  planning ability, and the amoeba caves are structurally blocked because the
-  hidden RNG phase that drives amoeba growth is excluded from the solver's
-  state hash.
+  planning ability. The amoeba caves were once structurally blocked too — the
+  hidden RNG phase that drives amoeba growth was excluded from the solver's
+  state hash — but the hash now carries the generator phase and the
+  magic-wall state, so that structural obstacle is resolved.
 
 ## License
 
