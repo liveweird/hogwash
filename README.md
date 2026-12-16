@@ -165,6 +165,7 @@ hogwash/
 | — | Artist artwork for the miner's walk cycle + a fix: frame UVs are remapped from the base attribute, so repeated pose changes no longer compound | ✅ done (v0.10.1) |
 | — | C64 catalog deepening: the original's remaining fifteen caves (B–P), imported byte-exact from the disassembly listing — completing the sixteen-cave classic set (A–P); six caves pinned by verified completion replays, the other ten documented as imported-but-not-solver-proven; the four intermissions are documented and excluded | ✅ done (v0.11.0) |
 | — | High score list: the global arcade board — `GET /api/v1/scores`, the top verified completions across every cave; arcade-initials entry (three A–Z letters); the board greets the cave menu and the just-submitted run is highlighted at run end | ✅ done (v0.12.0) |
+| — | Modern retro UI restyle: a pixel display face for the title, pack headings, the high-score board and the run-end verdicts, deliberate gem-gold / verified-cyan / danger accents on the dark cave chrome, one CRT scanline pass over the cave, and a modern floor — visible focus rings, reduced-motion honoured, phone layout | ✅ done (v0.12.1) |
 
 Each phase is committed, tagged and released before the next begins.
 
