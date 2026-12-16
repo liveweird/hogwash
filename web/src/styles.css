@@ -1,15 +1,40 @@
-/* Hogwash — the client's look: dark cave chrome, monospace HUD, retro accent. */
+/* Hogwash — the client's look: a dark cave chrome re-tooled from the arcade.
+ *
+ * A pixel display face (Press Start 2P) carries the voice of the machine — the
+ * title, the section headings, the run-end verdicts — while a clean system
+ * monospace carries everything you have to read: the tagline, the cave meta,
+ * the score tables, the footer. The dark cave scheme stays; the accents are
+ * kept deliberate rather than sprayed. One restrained CRT moment — a scanline
+ * pass over the cave — and a modern floor: visible focus, reduced motion
+ * honoured, and a layout that holds down to a phone.
+ */
 
 :root {
   color-scheme: dark;
-  --bg: #101014;
-  --panel: #1a1a22;
-  --edge: #2c2c3a;
-  --text: #e8e4d8;
-  --dim: #9a958a;
-  --accent: #7fd4ff;
+
+  /* Palette — the dark cave chrome. The field is a deep blue-black that reads
+     as a CRT in a dark room; panels lift off it in steps; the gem-gold, the
+     verified-cyan and the danger-red each own one job. */
+  --bg: #0d0d15;
+  --panel: #15151f;
+  --panel-raise: #1c1c2a;
+  --edge: #2b2b3d;
+  --edge-bright: #4a4a68;
+  --text: #e9e5d9;
+  --dim: #9b968b;
   --gold: #ffd166;
+  --gold-soft: rgba(255, 209, 102, 0.35);
+  --accent: #7fd4ff;
   --danger: #ff6b5e;
+
+  /* Type — the pixel face for the machine's voice, a clean monospace for the
+     reading. The display stack falls back to the same monospace, so an offline
+     load still reads as retro rather than breaking. */
+  --font-display: 'Press Start 2P', 'Courier New', monospace;
+  --font-body: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas,
+    'DejaVu Sans Mono', monospace;
+
+  --radius: 4px;
 }
 
 * {
@@ -25,68 +50,102 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
 }
 
 #app {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1.25rem 1rem 1rem;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
 }
 
+/* ---- topbar: the marquee and the HUD ------------------------------------ */
+
 #topbar {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 1rem 1.5rem;
   flex-wrap: wrap;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--edge);
 }
 
 h1 {
   margin: 0;
-  letter-spacing: 0.35em;
-  font-size: 1.6rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 400;
+  letter-spacing: 0.18em;
   color: var(--gold);
-  text-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
+  text-shadow: 0 0 14px var(--gold-soft);
 }
 
 #hud {
   display: flex;
-  gap: 1rem;
+  gap: 1.1rem;
   align-items: center;
   flex-wrap: wrap;
 }
 
 .hud-item {
   color: var(--dim);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .hud-item b {
   color: var(--text);
-  font-size: 1.1rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .hud-item.paused {
   color: var(--gold);
-  letter-spacing: 0.15em;
+  letter-spacing: 0.14em;
 }
+
+/* ---- buttons: the shared control ---------------------------------------- */
 
 button {
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--edge);
-  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius);
+  padding: 0.4rem 0.85rem;
   font: inherit;
+  font-size: 0.85rem;
   cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
 
 button:hover {
   border-color: var(--accent);
   color: var(--accent);
+  background: var(--panel-raise);
 }
+
+/* The keyboard focus is a first-class citizen: the menu is walkable with the
+   arrow keys, so the ring is loud and never removed. */
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#mute,
+#quit {
+  letter-spacing: 0.08em;
+}
+
+/* ---- menu: tagline, initials, the board, the catalog --------------------- */
 
 main {
   flex: 1;
@@ -96,49 +155,64 @@ main {
 
 .tagline {
   color: var(--dim);
-  max-width: 60ch;
+  max-width: 62ch;
+  margin: 1.1rem 0 0.4rem;
 }
 
 .name-field {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.7rem;
   align-items: center;
   color: var(--dim);
-  margin: 0.8rem 0;
+  margin: 0.9rem 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .name-field input {
   background: var(--panel);
   border: 1px solid var(--edge);
-  color: var(--text);
+  border-radius: var(--radius);
+  color: var(--gold);
   font: inherit;
-  padding: 0.35rem 0.6rem;
-  width: 16rem;
+  font-size: 1rem;
+  letter-spacing: 0.3em;
+  padding: 0.4rem 0.6rem;
+  width: 9rem;
+  text-transform: uppercase;
 }
 
+/* One section per cave pack. */
 .pack {
-  margin: 1.2rem 0;
+  margin: 1.4rem 0;
 }
 
 .pack h2 {
-  margin: 0 0 0.2rem;
-  font-size: 1.05rem;
+  margin: 0 0 0.3rem;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
   color: var(--accent);
 }
 
 .pack-description {
   color: var(--dim);
-  margin: 0 0 0.6rem;
+  margin: 0 0 0.8rem;
   max-width: 70ch;
+  font-size: 0.85rem;
 }
 
+/* The catalog is a grid of cartridge cards: name over meta, a gold edge once
+   the cave is verified complete. */
 .cave-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .cave-list button {
@@ -146,28 +220,37 @@ main {
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.6rem 0.8rem;
+  gap: 0.25rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--panel);
+}
+
+.cave-list button:hover {
+  background: var(--panel-raise);
 }
 
 .cave-name {
-  font-weight: bold;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .cave-meta {
   color: var(--dim);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
 }
 
-/* A cave the player has verified completing: gold check + best score. */
 .cave-list button.cave-done {
   border-color: var(--gold);
 }
 
 .cave-best {
   color: var(--gold);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
 }
+
+/* ---- game: the cave screen, its CRT pass, and the overlay ---------------- */
 
 #game {
   position: relative;
@@ -177,10 +260,13 @@ main {
 }
 
 #canvas-host {
+  position: relative;
   flex: 1;
   min-height: 60vh;
   border: 1px solid var(--edge);
+  border-radius: var(--radius);
   background: #000;
+  overflow: hidden;
 }
 
 #canvas-host canvas {
@@ -189,17 +275,31 @@ main {
   height: 100%;
 }
 
-/* Touch controls: a d-pad and the action button, shown on touch screens and
-   layered over the cave. The buttons swallow gestures so a held thumb does not
-   scroll or zoom the page. */
+/* The one orchestrated CRT moment: a faint scanline pass over the cave. It is
+   static texture, not motion, and it never intercepts a pointer. */
+#canvas-host::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.14) 3px
+  );
+}
+
+/* Touch controls: a d-pad and the action button, layered over the cave. The
+   buttons swallow gestures so a held thumb does not scroll or zoom the page. */
 #touch {
   position: absolute;
   inset-inline: 0;
-  bottom: 0.7rem;
+  bottom: 0.9rem;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  padding: 0 0.9rem;
+  padding: 0 1rem;
   pointer-events: none;
 }
 
@@ -209,7 +309,7 @@ main {
     '. up .'
     'left . right'
     '. down .';
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .dpad-up {
@@ -236,7 +336,8 @@ main {
   min-width: 3.4rem;
   min-height: 3.4rem;
   font-size: 1.2rem;
-  background: rgba(26, 26, 34, 0.82);
+  background: rgba(21, 21, 31, 0.82);
+  border-radius: var(--radius);
 }
 
 #touch-action {
@@ -246,30 +347,39 @@ main {
 
 .touch-actions {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
+/* The run-end overlay: the verdict, the receipt, the boards. */
 #overlay {
   position: absolute;
   inset: 0;
-  background: rgba(10, 10, 14, 0.88);
+  background: rgba(9, 9, 14, 0.9);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  padding: 1rem;
+  gap: 0.7rem;
+  padding: 1.25rem;
   text-align: center;
+  overflow-y: auto;
+}
+
+#overlay h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
 }
 
 #overlay h2.win {
   color: var(--gold);
-  margin: 0;
+  text-shadow: 0 0 14px var(--gold-soft);
 }
 
 #overlay h2.lose {
   color: var(--danger);
-  margin: 0;
 }
 
 #overlay .verified {
@@ -280,19 +390,21 @@ main {
   margin: 0.2rem 0;
 }
 
-/* The global high score board: the arcade wall of fame, on the menu and at
-   run end. */
+/* ---- the boards: high scores and the per-cave leaderboard ---------------- */
+
 #high-scores,
 .high-scores-board {
-  margin: 1rem 0;
+  margin: 1.2rem 0;
 }
 
 .high-scores-heading {
-  margin: 0 0 0.4rem;
-  font-size: 1.05rem;
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 400;
   color: var(--gold);
-  letter-spacing: 0.3em;
-  text-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 14px var(--gold-soft);
 }
 
 .high-scores-empty {
@@ -300,58 +412,100 @@ main {
   margin: 0;
 }
 
-.high-scores {
+.high-scores,
+.leaderboard {
   border-collapse: collapse;
+  margin: 0 auto;
+  font-size: 0.85rem;
 }
 
 .high-scores th,
-.high-scores td {
+.high-scores td,
+.leaderboard th,
+.leaderboard td {
   border: 1px solid var(--edge);
-  padding: 0.25rem 0.8rem;
+  padding: 0.3rem 0.9rem;
   text-align: left;
 }
 
-.high-scores th {
+.high-scores th,
+.leaderboard th {
   color: var(--dim);
-  font-weight: normal;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
 }
 
 /* The run that just ended: gold, like the badge on the cave menu. */
 .high-scores tr.you {
   color: var(--gold);
-  font-weight: bold;
+  font-weight: 700;
+}
+
+.you-tag {
+  color: var(--gold);
+  font-weight: 400;
 }
 
 .leaderboard {
-  border-collapse: collapse;
   margin-top: 0.6rem;
 }
 
-.leaderboard th,
-.leaderboard td {
-  border: 1px solid var(--edge);
-  padding: 0.25rem 0.8rem;
-}
-
-.leaderboard th {
-  color: var(--dim);
-  font-weight: normal;
-}
+/* ---- status and footer --------------------------------------------------- */
 
 #status {
   color: var(--danger);
   min-height: 1.4em;
-  margin: 0.6rem 0 0;
+  margin: 0.8rem 0 0;
+  font-size: 0.85rem;
 }
 
 footer {
   color: var(--dim);
   border-top: 1px solid var(--edge);
-  margin-top: 1rem;
-  padding-top: 0.6rem;
-  font-size: 0.85rem;
+  margin-top: 1.1rem;
+  padding-top: 0.7rem;
+  font-size: 0.78rem;
 }
 
 footer p {
   margin: 0;
+  max-width: 80ch;
+}
+
+/* ---- the modern floor ---------------------------------------------------- */
+
+/* Reduced motion: the hover transitions are the only motion in the client, and
+   they go when the player asks for stillness. */
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+
+/* Phones: the marquee and the HUD stack, the title gives up a little size, and
+   the cave grid drops to a single column. */
+@media (max-width: 640px) {
+  #app {
+    padding: 1rem 0.75rem 0.75rem;
+  }
+
+  #topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  h1 {
+    font-size: 1.1rem;
+  }
+
+  .cave-list {
+    grid-template-columns: 1fr;
+  }
+
+  #canvas-host {
+    min-height: 45vh;
+  }
 }
