@@ -14,10 +14,11 @@ the hidden engine state — the generator phase and the magic-wall activation �
 can tell genuinely different futures apart (the amoeba caves are no longer structurally
 blocked).
 
-- [next] **Planning beyond the greedy beam.** A diagnostic sweep of the nine unproven caves
-  classified them by killer: F, G, H, K, L are hard-but-possible (fireflies, amoeba
-  guidance, magic walls, boulders); M, O, P collect zero gems and need a reachability
-  analysis to tell impossible from merely-hard; N is provably impossible (no gem source
-  exists at all) and belongs with the excluded intermissions. Extend the solver's search (or
-  its heuristics) until the possible caves can be pinned by verified completion replays
-  like the other seven, and document the impossible ones alongside the intermissions.
+- [next] **Planning beyond the greedy beam.** Static triage of the nine unproven caves
+  (`triage_cave`) found every one of them carries a gem source — the earlier diagnostic had
+  misjudged cave N as impossible, but a butterfly is detonated by a falling object as well as
+  by amoeba contact (cave D already scores that way). The unproven set is therefore uniformly
+  hard-but-possible, with nothing impossible: the killers are fireflies (F, N), amoeba
+  guidance (G, M), magic walls (H, O, P) and boulder pressure (K, L). Extend the solver's
+  search (or its heuristics) until these can be pinned by verified completion replays like the
+  other seven.
