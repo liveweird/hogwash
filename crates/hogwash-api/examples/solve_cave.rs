@@ -384,10 +384,14 @@ fn goal_distance(world: &hogwash_core::World) -> f64 {
 }
 
 /// Whether a boulder will fall onto `p`: a falling boulder in `p`'s column,
-/// or a resting one with clear space all the way between it and `p`. The same
-/// death the heuristic penalises for the miner's own cell, lifted to an
-/// arbitrary cell so the rollout policy can steer clear of it.
+/// a resting one with clear space all the way between it and `p`, or a
+/// resting boulder in an adjacent column that can roll into `p`'s column —
+/// the side cell and the cell below it are both free, exactly the engine's
+/// [`try_roll`] precondition — and so drops into `p`'s column above the
+/// miner. The same deaths the heuristic penalises for the miner's own cell,
+/// lifted to an arbitrary cell so the rollout policy can steer clear of them.
 fn boulder_will_fall_onto(world: &hogwash_core::World, p: hogwash_core::Point) -> bool {
+    // Straight-down fall: a boulder in p's column with clear space between.
     let mut scan = p.y as i32 - 1;
     let mut clear = 0u32;
     while scan >= 0 {
@@ -399,6 +403,42 @@ fn boulder_will_fall_onto(world: &hogwash_core::World, p: hogwash_core::Point) -
             Some(Tile::FallingBoulder) => return true,
             Some(Tile::Boulder) => return clear > 0,
             _ => return false,
+        }
+    }
+    // Rolling fall: a resting boulder in an adjacent column that can roll
+    // into p's column drops in above the miner and falls toward them.
+    let width = i32::from(world.grid.width());
+    let height = i32::from(world.grid.height());
+    for dx in [-1i32, 1] {
+        let col = i32::from(p.x) + dx;
+        if col < 0 || col >= width {
+            continue;
+        }
+        let mut rscan = i32::from(p.y) - 1;
+        while rscan >= 0 {
+            match world
+                .grid
+                .get(hogwash_core::Point::new(col as u16, rscan as u16))
+            {
+                Some(Tile::Empty) => rscan -= 1,
+                Some(Tile::Boulder) => {
+                    // The boulder rolls toward p's column if the cell in
+                    // p's column at this row and the cell below it are both
+                    // free space.
+                    let into_free = world.grid.get(hogwash_core::Point::new(p.x, rscan as u16))
+                        == Some(Tile::Empty);
+                    let below_free = rscan + 1 < height
+                        && world
+                            .grid
+                            .get(hogwash_core::Point::new(p.x, (rscan + 1) as u16))
+                            == Some(Tile::Empty);
+                    if into_free && below_free {
+                        return true;
+                    }
+                    break;
+                }
+                _ => break,
+            }
         }
     }
     false
@@ -630,36 +670,17 @@ fn heuristic(engine: &Engine, previous: hogwash_core::Point, threat_horizon: usi
         score += enemy_threat_penalty(world, threat_horizon);
     }
 
-    // Boulder awareness: a boulder in the miner's column with clear space all
-    // the way down will fall and crush the miner — by far the top cause of beam
-    // deaths. A boulder resting directly overhead is supported by the miner and
-    // is safe; a clear column above it is a death sentence, so it is penalised
-    // above a single gem (the beam would rather give up a gem than be crushed).
-    let mut boulder_danger = 0.0;
-    let mut scan = player.y as i32 - 1;
-    let mut clear = 0u32;
-    while scan >= 0 {
-        match world
-            .grid
-            .get(hogwash_core::Point::new(player.x, scan as u16))
-        {
-            Some(Tile::Empty) => {
-                clear += 1;
-                scan -= 1;
-            }
-            Some(Tile::FallingBoulder) => {
-                boulder_danger = 2000.0;
-                break;
-            }
-            Some(Tile::Boulder) => {
-                if clear > 0 {
-                    boulder_danger = 2000.0;
-                }
-                break;
-            }
-            _ => break,
-        }
-    }
+    // Boulder awareness: a boulder that will fall onto the miner is by far
+    // the top cause of beam deaths. A boulder resting directly overhead is
+    // supported by the miner and is safe; a clear column above it — or a
+    // neighbouring boulder that can roll into this column — is a death
+    // sentence, so it is penalised above a single gem (the beam would rather
+    // give up a gem than be crushed).
+    let boulder_danger = if boulder_will_fall_onto(world, player) {
+        2000.0
+    } else {
+        0.0
+    };
     score += boulder_danger;
 
     score += goal_distance(world) * 10.0;
