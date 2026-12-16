@@ -443,12 +443,12 @@ struct C64Run {
 #[tokio::test]
 async fn c64_classic_caves_are_completable() {
     // The playability proof for the faithful physics across the
-    // C64 catalog: seven classic caves — A, B, C, D, E, I, and J —
-    // complete through the real, replay-verifying endpoint. Each
-    // input sequence was found by the solver's beam search (a
+    // C64 catalog: eight classic caves — A, B, C, D, E, F, I, and
+    // J — complete through the real, replay-verifying endpoint.
+    // Each input sequence was found by the solver's beam search (a
     // sweep over widths, first completion wins) on the fixed
     // engine; the server must recompute the same outcome. The
-    // other nine caves ship byte-exact from the original
+    // other eight caves ship byte-exact from the original
     // disassembly but are not yet solver-proven — see README.
     let runs = [
         C64Run {
@@ -490,6 +490,14 @@ async fn c64_classic_caves_are_completable() {
             score: 200,
             gems: 4,
             ticks: 74,
+        },
+        C64Run {
+            cave_id: "c64-cave-06-level-1",
+            encoding: "rDrrurrruurruuullllurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlu-durdrduRlllrdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurd-urdurruuuuuuRuulll-lurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlullldudrrrrrrrURddlll-dlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlullldudlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdrrrrrrrddRu-------------------------------------------------------------------------uRddllldlurd-rrrRuu-----------------------------------------------------------urRdl----------rdRllldlu-dlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlullldudrrrrrrrdddDlluldlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlulldludlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdlurdrrrrrrrrrrddrrrdddrRurrrrrrdrrrrrrrurrrdrrrrdr",
+            time_limit: 1000,
+            score: 160,
+            gems: 4,
+            ticks: 888,
         },
         C64Run {
             cave_id: "c64-cave-09-level-1",
